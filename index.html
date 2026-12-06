@@ -540,7 +540,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.06-05";
+const VERSAO = "2026.12.06-06";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- dados ----------
@@ -2891,7 +2891,7 @@ const stMe = () => S.role === "aluno" ? (D.aluno && D.aluno.user_id) : (D.me && 
 const stMeNome = () => String((S.role === "aluno" ? (D.aluno || {}).nome : (D.me || {}).nome) || "Você").split(" ")[0];
 const stPid = () => S.role === "aluno" ? (D.aluno && D.aluno.personal_id) : (D.me && D.me.id);
 const STU = {};
-async function stUrl(p) { if (!p) return null; const c = STU[p]; if (c && c.t > Date.now() - 50 * 6e4) return c.u; const r = await sb.storage.from("stories").createSignedUrl(p, 3600); const u = r.data && r.data.signedUrl; if (u) STU[p] = { u, t: Date.now() }; return u }
+async function stUrl(p) { if (!p) return null; const c = STU[p]; if (c && c.t > Date.now() - 50 * 6e4) return c.u; const r = await sb.storage.from("stories").createSignedUrl(p, 3600); const u = r.data && r.data.signedUrl; STU[p] = { u: u || null, t: Date.now() }; if (!u && D.st) D.st = D.st.filter(x => x.path !== p); return u }
 function stLoad() { if (!S.role || !sb) return; stLoad.t = Date.now(); try { sb.from("stories").select("*").gt("expira_em", new Date().toISOString()).order("criado_em").then(x => { if (!x.error) { D.st = x.data || []; if (["aluno", "inicio", "storiesCfg"].includes(S.view)) keep() } }); sb.from("story_views").select("*").then(x => { if (!x.error) D.stv = x.data || [] }) } catch (e) { } }
 const stCor = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ["#5b6170", "#c06a8a", "#5a86c9", "#d39a4a", "#59b38f", "#9b7ad1", "#d1607a", "#4aa3b8"][h % 8] };
 function stGrupos() {
