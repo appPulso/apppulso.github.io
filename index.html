@@ -568,6 +568,7 @@ html.lqg[data-t="light"] .aifab{background:radial-gradient(80% 60% at 30% 20%,rg
 .dmed{font-size:60px;text-align:center;margin:6px 0 0}.dzfim{text-align:center}.dzfim>b{display:block;font-size:20px}.dzfim>small{display:block;color:var(--mute);margin:2px 0 10px}.dzfim .kv{text-align:left}
 .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dzmn{grid-template-columns:1.6fr .8fr .8fr auto}.dzmn select,.dzmn input{margin:0;min-width:0}
 .dzr{gap:8px}.dzpv{width:58px!important;min-width:0;margin:0!important;padding:6px!important;text-align:center;font-weight:700;color:var(--ac)}.kv .dzpv{display:inline-block;width:52px!important}
+#hd{position:relative}.hdsw{all:unset;cursor:pointer;position:absolute;right:12px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:17px;background:color-mix(in srgb,var(--ac) 18%,transparent)}.hdsw:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -609,7 +610,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.10-05";
+const VERSAO = "2026.12.10-06";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -2229,6 +2230,17 @@ function vExcluir() {
   return h;
 }
 
+// ---------- troca rápida personal ↔ aluno (só para o dono do app) ----------
+const swGet = () => { try { return JSON.parse(LS.g("tk_swap") || "{}") || {} } catch (_) { return {} } };
+const swSet = o => LS.s("tk_swap", JSON.stringify(o));
+function trocaOk() { if (S.role === "pro") return !!D.admin; if (S.role === "aluno") { const w = swGet(); return !!(w.a && D.aluno && w.a.uid === D.aluno.user_id && w.p) } return false }
+function swModal() {
+  const o = document.getElementById("swm"); if (o) o.remove();
+  const d = document.createElement("div"); d.id = "swm"; d.className = "sheetbg"; d.setAttribute("data-a", "swx");
+  d.innerHTML = `<div class="sheet" data-a="noop" role="dialog" aria-modal="true" aria-label="Ligar sua conta de aluno"><div class="exh"><b style="font-size:18px">🔄 Ligar sua conta de aluno</b><button class="x" data-a="swx" aria-label="Fechar">×</button></div><p class="sub" style="margin:4px 0 10px">Entre uma única vez com a sua conta de aluno. Depois é só tocar no 🔄 do topo para alternar.</p><label for="swem">E-mail da conta de aluno</label><input id="swem" type="email" autocomplete="off" autocapitalize="none" spellcheck="false"><label for="swpw">Senha</label><input id="swpw" type="password" autocomplete="off"><button class="btn" data-a="swentrar">Ligar e trocar</button></div>`;
+  document.body.appendChild(d); setTimeout(() => { const i = document.getElementById("swem"); if (i) i.focus() }, 50);
+}
+
 const desProg = (d, aid) => D.exec.filter(e => e.aluno_id === aid && e.data >= d.inicio && e.data <= d.fim).length;
 function vDesafios() {
   const pro = S.role !== "aluno";
@@ -2739,7 +2751,7 @@ function render() {
   $("#hd").style.display = ["boas", "splash", "convite", "instalar"].includes(S.view) ? "none" : "block";
   const logo = S.role === "aluno" ? (D.pers && D.pers.logo_path) : (D.me && D.me.logo_path);
   if (S.role) applyEstilo(); const E = S.role ? est() : EST0, nt = E.nomeTopo || (S.role === "aluno" ? (D.pers && D.pers.nome) : (D.me && D.me.nome)) || "PULSO";
-  const hdH = logo && E.topo !== "nome" ? `<img class="hdlogo" src="${esc(marcaUrl(logo))}" alt="Logo">` : `<b>${esc(E.topo === "nome" || S.role ? nt.toUpperCase() : "PULSO")}</b>`; if (render._hd !== hdH) { render._hd = hdH; $("#hd").innerHTML = hdH }
+  const hdH = (logo && E.topo !== "nome" ? `<img class="hdlogo" src="${esc(marcaUrl(logo))}" alt="Logo">` : `<b>${esc(E.topo === "nome" || S.role ? nt.toUpperCase() : "PULSO")}</b>`) + (trocaOk() ? `<button class="hdsw" data-a="troca2" aria-label="${S.role === "aluno" ? "Voltar para a conta de personal" : "Trocar para a conta de aluno"}">🔄</button>` : ""); if (render._hd !== hdH) { render._hd = hdH; $("#hd").innerHTML = hdH }
   const tabs = S.role === "nutri" ? [["ninicio", "Início", "home"], ["nfotos", "Fotos", "bolt"], ["nperfil", "Perfil", "user"]] : S.role === "aluno" ? [["aluno", "Início", "home"], ...(D.pers && D.pers.instagram ? [["_ig", "Instagram", "ig"]] : [["evoa", "Evolução", "chart"]]), ["pontos", "Pontos", "star"], ["perfil", "Menu", "menu"]] : [["inicio", "Início", "home"], ["alunos", "Alunos", "users"], ["desafios", "Desafios", "trophy"], ["feed", "Atividade", "bolt"], ["perfil", "Perfil", "user"]];
   const nv = $("#nv"); nv.hidden = bare || S.view === "treino" || S.view === "fbk";
   const nvH = tabs.map(t => t[0] === "_ig" ? `<a class="nvl" href="${esc(igUrl())}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NIC.ig}</svg><span>${t[1]}</span></a>` : `<button data-a="go" data-v="${t[0]}" aria-current="${t[0] === S.view || (t[0] === "desafios" && ["dzver", "dznovo"].includes(S.view)) ? "page" : "false"}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NIC[t[2]]}</svg><span>${t[1]}</span></button>`).join(""); if (render._nv !== nvH || !nv.firstElementChild) { render._nv = nvH; nv.innerHTML = nvH }
@@ -4551,7 +4563,7 @@ async function A(act, t) {
     }
     case "otp": { const em = val("em").toLowerCase(); if (!em) return toast("Digite seu e-mail"); const { error } = await sb.auth.signInWithOtp({ email: em }); if (error) return toast("Não foi possível enviar o código."); S.email = em; S.auth = "code"; return go("auth") }
     case "verify": { const { error } = await sb.auth.verifyOtp({ email: S.email, token: val("cd"), type: "email" }); if (error) return toast("Código inválido ou expirado."); return entrar() }
-    case "sair": S.tour = null; tourDraw(); document.querySelectorAll("#anivov,.motov,.novtoast").forEach(x => x.remove()); S.lg = null; S.amsg = []; S.aiPlan = null; LS.d("tk_cache"); LS.d("tk_run"); LS.d("tk_run_id"); await sb.auth.signOut(); D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agenda: [], videos: [], aval: [], anam: [], notif: [], premios: [], resg: [], bonus: [], pag: [], modelos: [], desaf: [], parc: [], msg: [], ativ: [], metas: [], humor: [], mural: [], reac: [], rank: [], agua: [], dieta: [], pers: null, aluno: null }; S.role = null; return go("boas");
+    case "sair": LS.d("tk_swap"); S.tour = null; tourDraw(); document.querySelectorAll("#anivov,.motov,.novtoast").forEach(x => x.remove()); S.lg = null; S.amsg = []; S.aiPlan = null; LS.d("tk_cache"); LS.d("tk_run"); LS.d("tk_run_id"); await sb.auth.signOut(); D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agenda: [], videos: [], aval: [], anam: [], notif: [], premios: [], resg: [], bonus: [], pag: [], modelos: [], desaf: [], parc: [], msg: [], ativ: [], metas: [], humor: [], mural: [], reac: [], rank: [], agua: [], dieta: [], pers: null, aluno: null }; S.role = null; return go("boas");
     case "soon": return toast("Em breve: " + d.t);
     case "home": S.home = d.h; return render();
     case "rp": S.rp = +d.p; return render();
@@ -5122,6 +5134,34 @@ async function A(act, t) {
       try { LS.d("tk_last"); LS.d("tk_cache"); LS.d("tk_run"); LS.d("tk_run_id"); LS.d("tk_out") } catch (_) { }
       try { await sb.auth.signOut() } catch (_) { }
       alert("Sua conta foi excluída. Obrigado por ter usado o app."); location.replace(location.pathname); return;
+    }
+    case "swx": { const m = document.getElementById("swm"); if (m) m.remove(); return }
+    case "swentrar": {
+      const em = val("swem").trim().toLowerCase(), pw = val("swpw"); if (!em || !pw) return toast("Preencha e-mail e senha.");
+      if (S.swEnv) return; S.swEnv = 1;
+      try {
+        const sb2 = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "tk-sw-tmp" } });
+        const r = await sb2.auth.signInWithPassword({ email: em, password: pw }); if (r.error || !r.data.session) { S.swEnv = 0; return toast("E-mail ou senha incorretos.") }
+        const al = await sb2.from("alunos").select("id,nome").eq("user_id", r.data.user.id).maybeSingle(); if (!al.data) { S.swEnv = 0; return toast("Essa conta não é de aluno.") }
+        const w = swGet(); w.a = { uid: r.data.user.id, at: r.data.session.access_token, rt: r.data.session.refresh_token, email: em }; swSet(w);
+      } catch (_) { S.swEnv = 0; return toast("Sem conexão. Tente de novo.") }
+      S.swEnv = 0; { const m = document.getElementById("swm"); if (m) m.remove() } return A("troca2", { dataset: {} });
+    }
+    case "troca2": {
+      if (S.swEnv) return; const { data } = await sb.auth.getSession(), ses = data && data.session; if (!ses) return;
+      const w = swGet(), eu = S.role === "aluno" ? "a" : "p", outro = eu === "a" ? "p" : "a";
+      if (eu === "p" && !D.admin) return;
+      w[eu] = { uid: ses.user.id, at: ses.access_token, rt: ses.refresh_token, email: ses.user.email }; swSet(w);
+      if (!w[outro]) { if (eu === "p") return swModal(); return toast("Entre uma vez na conta de personal.") }
+      S.swEnv = 1; toast("Trocando de conta…");
+      const r = await sb.auth.setSession({ access_token: w[outro].at, refresh_token: w[outro].rt });
+      if (r.error || !r.data || !r.data.session) {
+        delete w[outro]; swSet(w); try { await sb.auth.setSession({ access_token: ses.access_token, refresh_token: ses.refresh_token }) } catch (_) { }
+        S.swEnv = 0; if (eu === "p") { toast("Entre de novo com a conta de aluno."); return swModal() } return toast("Não consegui voltar. Entre de novo na conta de personal.");
+      }
+      const n = r.data.session; w[outro] = Object.assign({}, w[outro], { at: n.access_token, rt: n.refresh_token }); swSet(w);
+      try { LS.d("tk_cache"); LS.s("tk_last", JSON.stringify({ role: outro === "a" ? "aluno" : "pro", email: n.user.email })) } catch (_) { }
+      location.replace(location.pathname); return;
     }
     case "dzleg": S.dzleg = 1; return keep();
     case "dznovo": S.dz = dzNovo(); return go("dznovo");
