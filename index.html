@@ -938,7 +938,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.11-15";
+const VERSAO = "2026.12.11-16";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -5466,11 +5466,14 @@ function dsgLite(a, stk) {
 // candidatos do cartão "Agora" (o primeiro que existir aparece)
 function agoraLista(a) {
   const L = [], add = (k, h) => { if (h && h.trim()) L.push([k, h]) };
+  // primeiro o que pede resposta (desafio e duelo recebidos)
+  try { const d = duHome(); if (d && /dusim/.test(d)) add("duelo", d) } catch (e) { }
+  try { const f = fzHome(); if (f && /fzresp|fzaceita|aceitar/i.test(f)) add("fin", f) } catch (e) { }
+  try { add("teste", testeBar(a)) } catch (e) { }
+  try { if (!L.some(x => x[0] === "fin")) add("fin", fzHome()) } catch (e) { }
+  try { if (!L.some(x => x[0] === "duelo")) add("duelo", duHome()) } catch (e) { }
   try { add("onb", onbCard(a)) } catch (e) { }
   try { add("fotomes", fmAgora(a)) } catch (e) { }
-  try { add("teste", testeBar(a)) } catch (e) { }
-  try { add("fin", fzHome()) } catch (e) { }
-  try { add("duelo", duHome()) } catch (e) { }
   try { add("desafio", dzHomeA()) } catch (e) { }
   { const pend = (D.agenda || []).filter(x => x.tipo !== "online" && new Date(x.inicio) > new Date() && !["confirmado", "recusado"].includes(x.status)).sort((x, y) => x.inicio.localeCompare(y.inicio))[0]; if (pend) { const dd = new Date(pend.inicio); add("agenda", `<button class="card lag" data-a="go" data-v="agendaA"><span>📅</span><span><b>${pend.status === "remarcar" ? "Remarcação pedida" : "Confirme seu horário"}</b><small>${dd.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })} às ${dd.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</small></span><em>›</em></button>`) } }
   { const vr = vexDe(a.id).filter(v => v.resposta && !v.visto).length; if (vr) add("video", `<button class="card lag" data-a="go" data-v="videosA"><span>🎥</span><span><b>Seu vídeo foi corrigido</b><small>Veja o que ${esc(pn1((D.pers || {}).nome || "seu personal"))} disse</small></span><em>›</em></button>`) }
