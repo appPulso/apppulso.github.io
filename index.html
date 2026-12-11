@@ -858,6 +858,26 @@ html[data-dsg="minimal"] .motsh{border-radius:0!important;background:var(--bg)!i
 html[data-dsg="hud"] .motsh{border-radius:0!important;border-top:1px solid var(--ac)!important;background:color-mix(in srgb,var(--ac) 9%,#0a1020)!important;box-shadow:0 -10px 40px color-mix(in srgb,var(--ac) 25%,transparent)}html[data-dsg="hud"] .motsh .btn{border-radius:0!important;font-family:"JetBrains Mono","DejaVu Sans Mono",ui-monospace,monospace!important;text-transform:uppercase;letter-spacing:.08em;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
 html[data-dsg="lab"] .motsh{border-radius:8px 8px 0 0!important;border-top:2px solid var(--ac)}html[data-dsg="lab"] .motsh .btn{border-radius:6px!important;min-height:44px;font-size:15px!important}
 .dvpv{border:1px dashed var(--line);border-radius:18px;padding:12px;margin:10px 0 16px}.dvpv>*:not(small){pointer-events:none}.dvpv>small{display:block;color:var(--mute);font-size:12px;margin-bottom:8px}
+:root{--lr:16px}html[data-dsg="arena"]{--lr:4px}html[data-dsg="bento"]{--lr:26px}html[data-dsg="minimal"]{--lr:0px}html[data-dsg="hud"]{--lr:0px}html[data-dsg="lab"]{--lr:6px}
+.lhd{display:flex;align-items:center;gap:12px;margin:6px 0 12px}.lhd>span{flex:1;min-width:0}.lhd b{display:block;font-size:19px;line-height:1.2}.lhd small{display:block;color:var(--mute);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lhd .aib{flex:none}
+.lhero{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:12px;padding:18px;border-radius:var(--lr);background:linear-gradient(135deg,var(--ac),var(--ac2,var(--ac)));color:#fff;margin:0 0 12px}.lhero span{flex:1}.lhero small{display:block;opacity:.85;font-size:12.5px}.lhero b{display:block;font-size:21px;margin:2px 0}.lhero em{font-style:normal;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:18px}
+.lres{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;margin:0 0 6px}.lres>*{all:unset;box-sizing:border-box;cursor:pointer;background:var(--sf);border:1px solid var(--line);border-radius:var(--lr);padding:10px 12px;display:flex;align-items:center;gap:6px;min-width:0}.lres span{flex:1;min-width:0;font-size:15px}.lres b{margin-left:4px;font-size:16px}.lres small{display:block;color:var(--mute);font-size:11.5px;white-space:nowrap}
+.lres .lag2 button{all:unset;cursor:pointer;width:32px;height:32px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;font-size:20px;font-weight:700;flex:none}
+.lsec{display:flex;justify-content:space-between;align-items:baseline;margin:16px 2px 8px}.lsec b{font-size:16px}.lsec button{all:unset;cursor:pointer;color:var(--ac);font-size:13.5px;font-weight:600}
+.lag{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex!important;align-items:center;gap:12px}.lag>span:first-child{font-size:24px}.lag>span:nth-child(2){flex:1}.lag b{display:block}.lag small{color:var(--mute);font-size:12.5px}.lag em{font-style:normal;color:var(--mute)}
+.latl{margin-top:14px!important}
+.lnum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 4px}.lnum button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;background:var(--sf);border:1px solid var(--line);border-radius:var(--lr);padding:12px 6px}.lnum b{display:block;font-size:26px;line-height:1.1}.lnum small{color:var(--mute);font-size:12px}
+.lnum button:first-child{background:linear-gradient(135deg,var(--ac),var(--ac2,var(--ac)));border-color:transparent;color:#fff}.lnum button:first-child small{color:rgba(255,255,255,.85)}
+.lprc{padding:2px 14px!important}.lpr{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.lprc .lpr:last-child{border-bottom:0}.lpr>span:first-child{font-size:22px;flex:none}.lpr>span:nth-child(2){flex:1;min-width:0}.lpr b{display:block;font-size:15px}.lpr small{color:var(--mute);font-size:12.5px}.lpr em{font-style:normal;color:var(--mute)}
+.lnew{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 8px}.lnew button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:13px 6px;border-radius:var(--lr);border:1.5px dashed color-mix(in srgb,var(--ac) 55%,transparent);color:var(--ink);font-weight:600;font-size:14.5px}
+html[data-dsg="arena"] .lnum b,html[data-dsg="arena"] .lres b,html[data-dsg="arena"] .lhero b{font-family:Anton,Impact,var(--ff),sans-serif;font-weight:400;text-transform:uppercase}
+html[data-dsg="hud"] .lnum b,html[data-dsg="hud"] .lres b{font-family:"JetBrains Mono","DejaVu Sans Mono",monospace;color:var(--ac);text-shadow:0 0 12px color-mix(in srgb,var(--ac) 55%,transparent)}
+html[data-dsg="minimal"] .lnum button,html[data-dsg="minimal"] .lres>*{background:transparent;border:0;border-bottom:1px solid var(--line)}html[data-dsg="minimal"] .lnum button:first-child{background:transparent;color:var(--ink)}html[data-dsg="minimal"] .lnum button:first-child small{color:var(--mute)}html[data-dsg="minimal"] .lnum b{font-weight:400}
+html[data-dsg="lab"] .lnum button,html[data-dsg="lab"] .lres>*{border-top:2px solid var(--ac)}html[data-dsg="lab"] .lnum button:first-child{background:var(--sf);color:var(--ink)}html[data-dsg="lab"] .lnum button:first-child small{color:var(--mute)}html[data-dsg="lab"] .lnum b{font-weight:600}
+
+html[data-dsg="hud"] .lnum button:first-child b{color:#fff;text-shadow:none}.lsetr{padding:12px 14px!important;margin:0 0 10px!important}
+.lstk{display:inline-block;margin:6px 0 2px;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--ac) 22%,transparent);color:var(--ink);font-size:12.5px;font-weight:600;font-style:normal}.lhero .lstk,.dbt .big .lstk,.dar .hero2 .lstk{background:rgba(255,255,255,.2);color:#fff}.mom .lstk{margin:2px 0 6px}.dbt .big .lstk{display:block;width:max-content;margin-top:8px}
+.lcopos{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin-top:10px}.lcopos i{height:30px;border-radius:5px 5px 8px 8px;border:1.5px solid color-mix(in srgb,#38bdf8 60%,transparent)}.lcopos i.on{background:linear-gradient(180deg,#7dd3fc,#0284c7);border-color:#0284c7}
 </style>
 </head>
 <body>
@@ -874,7 +894,7 @@ const SUPABASE_KEY = "sb_publishable_0V7fEaNGcK9f1lRyKHfKpg_IFgikdCm";
 const SITE = location.origin + location.pathname; // endereço onde o app foi publicado
 // ===========================================================================================
 
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { global: { headers: { "x-pulso": "2026.12.11-01" } }, auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage } });
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage } });
 const $ = s => document.querySelector(s), app = $("#app");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const toast = t => { const e = $("#toast"); e.textContent = t; e.className = "on"; clearTimeout(toast.h); toast.h = setTimeout(() => e.className = "", 2800) };
@@ -899,7 +919,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.11-07";
+const VERSAO = "2026.12.11-09";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -1250,6 +1270,8 @@ const NOVIDADES = [
   { id: 28, d: "2026-12-05", p: "todos", t: "🏅 Mais conquistas e recordes", x: "Novos emblemas (recordes, toneladas, treino relâmpago, madrugador…) e recordes de volume e de treino mais rápido ao finalizar." },
   { id: 29, d: "2026-12-05", p: "aluno", t: "ⓘ Entenda o método", x: "Toque no nome do método (Drop-set, Rest-pause, Bi-set…) para ver o passo a passo com as suas cargas." },
   { id: 92, d: "2026-12-11", p: "pro", t: "🎨 Design do app", x: "Em Personalizar tem 6 designs completos (Clássico, Bento, Minimal, Arena, HUD e Laboratório), temas prontos (Neon, Clean, Esportivo, Premium) e opções de cantos, fundo, cartões e densidade. Vale para você e para todos os alunos." },
+  { id: 95, d: "2026-12-11", p: "aluno", t: "✨ Início mais limpo", x: "O Início agora mostra o treino de hoje, seus dias seguidos e só o aviso mais importante. A água foi para Aeróbico e água, e o resto do dia está em Meu dia." },
+  { id: 96, d: "2026-12-11", p: "pro", t: "✨ Início mais limpo", x: "No topo, 3 números do dia. Embaixo, só o que precisa de você. As evoluções da semana foram para Atividade." },
   { id: 93, d: "2026-12-11", p: "aluno", t: "🔓 Desbloqueie o seu app", x: "Cada treino vale pontos, e os pontos liberam cores, temas, molduras, letras e até o design do app. Veja em Perfil → Personalizar meu app e na trilha de desbloqueios." },
   { id: 94, d: "2026-12-11", p: "pro", t: "🔓 Desbloqueios por pontos", x: "Os alunos liberam a personalização do app juntando pontos. Em Personalizar app → Desbloqueios dos alunos você escolhe quantos pontos vale cada item, ou desliga." },
   { id: 91, d: "2026-12-11", p: "aluno", t: "🖼️ Molduras e temas que se ganham", x: "Em Perfil → Cor e aparência: ganhe molduras para a sua foto no ranking e temas de cor treinando, subindo de nível e vencendo desafios." },
@@ -5034,6 +5056,114 @@ document.addEventListener("change", ev => {
   if (t.dataset.unlp) { const u = Object.assign({}, (D.me.estilo || {}).unl || {}), v = Math.max(0, Math.round(+t.value || 0)); u[t.dataset.unlp] = v; estSet({ unl: u }) }
 });
 
+// ---------- Início limpo (aluno e personal) ----------
+function dsgLite(a, stk) {
+  const h = dsgHomeA(a); if (!h) return ""; const box = document.createElement("div"); box.innerHTML = h; const r = box.firstElementChild; if (!r) return h;
+  const rm = el => el && el.remove(), put = el => { if (el && stk) el.insertAdjacentHTML("beforeend", stk) };
+  if (r.classList.contains("dbt")) { [...r.children].forEach(c => { if (!c.classList.contains("big")) rm(c) }); put(r.querySelector(".big")) }
+  if (r.classList.contains("dmn")) { r.querySelectorAll(":scope>.r").forEach(rm); put(r.querySelector(".go>span")) }
+  if (r.classList.contains("dar")) { r.querySelectorAll(":scope>.bar2,:scope>.sc").forEach(rm); put(r.querySelector(".hero2>span")) }
+  if (r.classList.contains("dhu")) { r.querySelectorAll(":scope>.lv").forEach(rm); [...r.querySelectorAll(":scope>.pn")].forEach(c => { if (/SEQUÊNCIA/.test(c.textContent)) rm(c) }); [...r.querySelectorAll(".ms")].forEach(c => { if (/água/i.test(c.textContent)) rm(c) }); put(r.querySelector(".pn")) }
+  if (r.classList.contains("dlb")) { let corta = false, nl = 0; [...r.children].forEach(c => { if (c.classList.contains("lab2")) { nl++; if (nl > 1) corta = true } if (corta) rm(c) }); put(r.querySelector(".pl .hh>span")) }
+  return box.innerHTML;
+}
+// candidatos do cartão "Agora" (o primeiro que existir aparece)
+function agoraLista(a) {
+  const L = [], add = (k, h) => { if (h && h.trim()) L.push([k, h]) };
+  try { add("teste", testeBar(a)) } catch (e) { }
+  try { add("fin", fzHome()) } catch (e) { }
+  try { add("duelo", duHome()) } catch (e) { }
+  try { add("desafio", dzHomeA()) } catch (e) { }
+  { const pend = (D.agenda || []).filter(x => x.tipo !== "online" && new Date(x.inicio) > new Date() && !["confirmado", "recusado"].includes(x.status)).sort((x, y) => x.inicio.localeCompare(y.inicio))[0]; if (pend) { const dd = new Date(pend.inicio); add("agenda", `<button class="card lag" data-a="go" data-v="agendaA"><span>📅</span><span><b>${pend.status === "remarcar" ? "Remarcação pedida" : "Confirme seu horário"}</b><small>${dd.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })} às ${dd.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</small></span><em>›</em></button>`) } }
+  { const vr = vexDe(a.id).filter(v => v.resposta && !v.visto).length; if (vr) add("video", `<button class="card lag" data-a="go" data-v="videosA"><span>🎥</span><span><b>Seu vídeo foi corrigido</b><small>Veja o que ${esc(pn1((D.pers || {}).nome || "seu personal"))} disse</small></span><em>›</em></button>`) }
+  try { const r = unlOn() && unlResumo(a); if (r && r.nx && r.falta <= 20) add("unl", unlHome(a)) } catch (e) { }
+  try { add("wrap", wrHome(a)) } catch (e) { }
+  { const fez = ckDe(a.id).some(x => x.semana === segunda()); if (!fez) add("check", `<button class="card lag" data-a="go" data-v="checkin"><span>📝</span><span><b>Check-in da semana</b><small>1 minuto para contar como foi</small></span><em>›</em></button>`) }
+  try { add("inst", instalarCard()) } catch (e) { }
+  try { add("push", pushCard(false)) } catch (e) { }
+  return L;
+}
+function vAlunoL() {
+  const a = D.aluno; if (!a) return vAguarde();
+  if (!S.voltaOk && retPend()) return vVolta();
+  const hr = new Date().getHours(), p = D.pers || {}, P = pontosDe(a);
+  const nl = D.notif.filter(x => !x.lida).length, nm = msgsDe(a.id).filter(x => x.de === "personal" && !x.lida).length;
+  let h = stBar();
+  h += `<div class="lhd">${avatar(p.nome || "P", p.foto_path, "width:44px;height:44px;font-size:18px")}<span><b>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}, ${esc(a.nome.split(" ")[0])}</b><small>${esc(p.nome || "Seu personal")}${p.cref ? " · CREF " + esc(p.cref) : ""}</small></span><button class="aib" data-a="go" data-v="chat" aria-label="Mensagens">${aic("mail")}${nm ? `<i></i>` : ""}</button><button class="aib" data-a="avisos" aria-label="Avisos">${aic("bell", 21)}${nl ? `<i></i>` : ""}</button></div>`;
+  const run = runGet(), dsg = document.documentElement.dataset.dsg;
+  const hjD = new Date().getDay(), tHj = D.treinos.find(t => !t.arquivado && t.dia === hjD), nx = tHj ? { t: tHj } : D.treinos.filter(t => !t.arquivado).map(t => ({ t, l: execDe(t).map(e => e.data).pop() || "" })).sort((x, y) => x.l.localeCompare(y.l) || x.t.ordem - y.t.ordem)[0];
+  // 1) treino (com os dias seguidos dentro)
+  const sq = diasSeguidos(a.id), stk = sq ? `<span class="lstk">🔥 ${sq} dia${sq === 1 ? "" : "s"} seguido${sq === 1 ? "" : "s"}</span>` : "";
+  if (run) { let tot = 0, ok = 0; run.w.forEach(e => e.d.forEach(x => { tot++; if (x) ok++ })); h += `<div class="ahero arun"><span><small>Treino em andamento</small><b>${esc(run.wt.grupo)}</b><small class="arm">${ok} de ${tot} séries feitas</small></span><button class="arx" data-a="rundesc" aria-label="Descartar treino em andamento">✕</button><button class="arc" data-a="runcont">Continuar</button></div>` }
+  else if (dsg && dsg !== "classico") h += dsgLite(a, stk);
+  else { let mom = ""; try { mom = momento(a, nx) } catch (er) { } if (mom) { const bx = document.createElement("div"); bx.innerHTML = mom; bx.querySelectorAll(".mcd").forEach(e => e.remove()); const m0 = bx.querySelector(".mom"); if (m0 && stk) { const x = document.createElement("div"); x.innerHTML = stk; const mk = m0.querySelector(".mk"); mk ? mk.after(x.firstChild) : m0.prepend(x.firstChild) } h += bx.innerHTML } else if (nx) h += `<button class="lhero" data-a="runal" data-id="${nx.t.id}"><span><small>Treino de hoje · ${letra(nx.t)}</small><b>${esc(nx.t.grupo)}</b><small>${(nx.t.exercicios || []).length} exercícios</small>${stk}</span><em>▶</em></button>` }
+  // 3) agora: um cartão só
+  const AG = agoraLista(a);
+  if (AG.length) { const bx = document.createElement("div"); bx.innerHTML = AG[0][1]; const um = bx.firstElementChild ? bx.firstElementChild.outerHTML : AG[0][1], nT = AG.reduce((t, x) => { const d2 = document.createElement("div"); d2.innerHTML = x[1]; return t + d2.children.length }, 0); h += `<div class="lsec"><b>Agora</b>${nT > 1 ? `<button data-a="go" data-v="hojeA">Ver tudo (${nT})</button>` : ""}</div>` + um }
+  // 4) atalhos
+  h += `<div class="atl latl"><button data-a="go" data-v="treinosA">${aic("tr")}Treinos</button><button data-a="go" data-v="ativ">${aic("run")}Aeróbico e água</button><button data-a="go" data-v="evoa">${aic("av")}Avaliações</button><button data-a="go" data-v="hojeA">${aic("ck")}Meu dia</button></div>`;
+  h += tolSheet(a) + unlSheet(a);
+  return h;
+}
+// tudo o que saiu do Início fica em "Meu dia"
+VX.hojeA = function () {
+  const a = D.aluno; if (!a) return ""; const st = streakInfo(a.id);
+  let h = `<button class="back" data-a="go" data-v="aluno">‹ Início</button><h1>Meu dia</h1>`;
+  const AG = agoraLista(a); if (AG.length) h += `<h2>Avisos e desafios</h2>` + AG.map(x => x[1]).join("");
+  const ag = Math.round(aguaL(a.id) / .2), ml = ag * 200, sn = habDe(a.id).sono;
+  h += `<h2>Hábitos</h2><button class="aln" data-a="go" data-v="ativ">${aic("drop", 18)}<span>Água <b>${ml >= 1000 ? String(+(ml / 1000).toFixed(1)).replace(".", ",") + " L" : ml + " ml"}</b><small> / ${String(aguaMeta * .2).replace(".", ",")} L · em Aeróbico e água</small></span><em>›</em></button>`;
+  h += `<div class="aln">${aic("moon", 18)}<span>Sono${sn ? ` <b>${String(sn).replace(".", ",")} h</b>` : ""}</span>${[5, 6, 7, 8, 9].map(v => `<button class="${+sn === v ? "f" : ""}" data-a="sonoq" data-d="${v}" aria-label="${v} horas">${v}${v === 9 ? "+" : ""}</button>`).join("")}</div>`;
+  h += habCard(a, 1);
+  h += freqSemana(a.id, "Frequência de treinos", st.cur);
+  h += `<button class="aln" data-a="go" data-v="relat">${aic("pg", 18)}<span>Meu progresso</span><em>›</em></button>`;
+  return h;
+};
+// ---------- personal ----------
+function precisaLista() {
+  const L = [], row = (ic, t, s, v, act) => L.push(`<button class="lpr" data-a="${act || "go"}" data-v="${v}"><span>${ic}</span><span><b>${t}</b>${s ? `<small>${s}</small>` : ""}</span><em>›</em></button>`);
+  const tc = testeCard(); if (tc) L.push(tc.replace('class="card testc', 'class="lpr testc'));
+  const nr = (D.ret || []).filter(x => ["pendente", "avaliar"].includes(x.status) && alunoById(x.aluno_id)).length; if (nr) row("👋", `${nr} retomada${nr > 1 ? "s" : ""} para aprovar`, "Voltaram depois de 14+ dias", "retom");
+  const nv = (D.voz || []).filter(v => v.status === "nova" && alunoById(v.aluno_id)).length; if (nv) row("🗣", `Voz dos alunos: ${nv} para decidir`, "", "voz");
+  (D.alunos || []).filter(a => anivHoje(a.id)).forEach(a => row("🎂", `Aniversário de ${esc(pn1(a.nome))} hoje`, (((D.me || {}).auto || {}).aniv || {}).on !== false ? "Recebe sua mensagem no app" : "Mande um parabéns", "alunos"));
+  const E = esfriando(); if (E.length) row("❄️", `${E.length} aluno${E.length > 1 ? "s" : ""} esfriando`, "5+ dias sem treinar", "esfriando");
+  const nt = (D.alunos || []).filter(a => a.teste_ate && !(a.vencimento && a.vencimento > a.teste_ate) && (dias(a.teste_ate) >= -1 || a.teste_quer)).length; if (nt) L.push(`<button class="lpr" data-a="cvtab" data-v="teste" data-go="1"><span>🎁</span><span><b>Teste grátis (${nt})</b><small>Quem está testando agora</small></span><em>›</em></button>`);
+  try { const an = antigosL(); if (an.length) row("📲", `${an.length} no app antigo`, "Avise para atualizar", "antigos") } catch (e) { }
+  (D.desaf || []).filter(d => dzV2(d) && !d.encerrado && d.fim < hoje()).forEach(d => L.push(`<button class="lpr" data-a="dzopen" data-id="${d.id}"><span>🏆</span><span><b>${esc(d.nome)} terminou</b><small>Encerre e entregue os prêmios</small></span><em>›</em></button>`));
+  const ag = D.agenda.filter(x => x.tipo === "online" && !x.fim && Date.now() - new Date(x.inicio) < 3 * 36e5); if (ag.length) row("🟢", `Treinando agora (${ag.length})`, ag.map(x => { const a = alunoById(x.aluno_id); return esc(a ? pn1(a.nome) : "Aluno") }).join(", "), "agenda");
+  return L;
+}
+function vInicioL() {
+  const hr = new Date().getHours(), nm = D.me.nome.split(" ")[0], A = D.alunos.filter(a => stat(a).ativo).length;
+  let h = stBar() + `<div class="mhd"><button class="mav" data-a="go" data-v="editperfil" aria-label="Editar perfil">${avatar(D.me.nome, D.me.foto_path, "width:56px;height:56px;font-size:22px")}</button><div><b>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}, ${esc(nm)}</b><button class="mlk" data-a="go" data-v="editperfil">Editar perfil</button></div></div>`;
+  h += `<div class="htabs"><button data-a="home" data-h="inicio" aria-pressed="${S.home !== "fin"}">Início</button><button data-a="home" data-h="fin" aria-pressed="${S.home === "fin"}">Finanças</button></div>`;
+  if (S.home === "fin") return h + vFin();
+  { const sc = setupCard(); if (sc) { if (S.lsetup) h += sc + `<button class="lsec" style="all:unset;cursor:pointer;color:var(--ac);font-size:13.5px;font-weight:600;display:block;margin:-4px 2px 8px" data-a="lsetup">Recolher</button>`; else { const m = sc.match(/(\d+) de (\d+)/); h += `<button class="lpr lsetr card" data-a="lsetup"><span>🎨</span><span><b>Deixe o app com a sua cara</b><small>${m ? m[0] + " passos feitos" : "Toque para continuar"}</small></span><em>›</em></button>` } } }
+  // números do dia
+  const hj = new Set(D.exec.filter(e => e.data === hoje()).map(e => e.aluno_id)).size, ret = D.alunos.length ? Math.round(A / D.alunos.length * 100) : 0;
+  h += `<div class="lnum"><button data-a="go" data-v="alunos"><b>${A}</b><small>alunos ativos</small></button><button data-a="go" data-v="feed"><b>${hj}</b><small>treinaram hoje</small></button><button data-a="go" data-v="retencao"><b>${ret}%</b><small>retenção</small></button></div>`;
+  // precisa de você
+  const PL = precisaLista();
+  if (PL.length) h += `<div class="lsec"><b>Precisa de você</b>${PL.length > 3 ? `<button data-a="lpall">${S.lpAll ? "Mostrar menos" : `Ver tudo (${PL.length})`}</button>` : ""}</div><div class="card lprc">${PL.slice(0, S.lpAll ? 99 : 3).join("")}</div>`;
+  // atalhos
+  const Q0 = qList(), at = est().atalhos.map(k => Q0.find(q => q[3] === k)).filter(Boolean), Q = [...at, ...Q0.filter(q => !at.includes(q))], resto = Q.slice(3), nb = resto.reduce((t, q) => t + (q[2] || 0), 0);
+  const qi = q => `<button class="mqi" data-a="go" data-v="${q[3]}"><i>${q[0]}${q[2] ? `<em>${q[2]}</em>` : ""}</i>${q[1]}</button>`;
+  h += `<div class="mq">${Q.slice(0, 3).map(qi).join("")}<button class="mqi" data-a="qmore"><i>⋯${nb ? `<em>${nb}</em>` : ""}</i>Mais</button></div>`;
+  if (S.qmore) h += `<div class="sheetbg" data-a="qmorex"><div class="sheet" data-a="noop" role="dialog" aria-modal="true" aria-label="Mais opções"><div class="exh" style="margin-bottom:8px"><b style="font-size:18px">Mais opções</b><button class="x" data-a="qmorex" aria-label="Fechar">×</button></div><div class="mq" style="border:0;row-gap:16px">${resto.map(qi).join("")}</div></div></div>`;
+  h += `<div class="lnew"><button data-a="go" data-v="novo">👤＋ Adicionar aluno</button><button data-a="go" data-v="convidar">🔗 Convidar</button></div>`;
+  return h;
+}
+AX.lpall = () => { S.lpAll = !S.lpAll; return keep() };
+AX.lsetup = () => { S.lsetup = !S.lsetup; return keep() };
+VX.aluno = vAlunoL; VX.inicio = vInicioL;
+
+function aguaCard(a) {
+  const ag = Math.round(aguaL(a.id) / .2), ml = ag * 200, meta = aguaMeta, ok = ag >= meta;
+  return `<div class="card lagua"><div class="exh"><b>💧 Água de hoje</b><span class="${ok ? "tag ok" : "sub"}" style="margin:0">${ok ? "meta batida ✓" : `${ml >= 1000 ? String(+(ml / 1000).toFixed(1)).replace(".", ",") + " L" : ml + " ml"} de ${String(meta * .2).replace(".", ",")} L`}</span></div><div class="lcopos">${Array.from({ length: meta }, (_, i) => `<i class="${i < ag ? "on" : ""}"></i>`).join("")}</div><div class="row" style="margin:10px 0 0;gap:8px"><button class="btn alt" style="margin:0;flex:1" data-a="agua" data-d="-1"${ag ? "" : " disabled"} aria-label="Menos 200 ml">− 200 ml</button><button class="btn" style="margin:0;flex:2" data-a="agua" data-d="1" aria-label="Mais 200 ml">+ 1 copo (200 ml)</button></div></div>`;
+}
+VX.ativ = function () { let h = vAtiv(); if (!D.aluno) return h; h = h.replace("<h1>Aeróbico e atividades</h1>", "<h1>Aeróbico e água</h1>"); const k = h.indexOf("</p>"); return k > 0 ? h.slice(0, k + 4) + aguaCard(D.aluno) + h.slice(k + 4) : aguaCard(D.aluno) + h };
+
+VX.feed = function () { const h = vFeed(), ev = evoSemana(); if (!ev) return h; const k = h.indexOf("</h1>"); return k > 0 ? h.slice(0, k + 5) + ev + h.slice(k + 5) : ev + h };
+
 // ---------- cartões do Início ----------
 function xHomeA() { const a = D.aluno; if (!a) return ""; let h = testeBar(a) + unlHome(a) + fzHome() + duHome() + wrHome(a); h += tolSheet(a) + unlSheet(a); return h }
 function xHomeP() { let h = antigosCard(); const n = (D.alunos || []).filter(a => a.teste_ate && !(a.vencimento && a.vencimento > a.teste_ate) && (dias(a.teste_ate) >= -1 || a.teste_quer)).length; if (n) h += `<button class="mrow" data-a="cvtab" data-v="teste" data-go="1"><span>🎁</span><span><b>Teste grátis (${n})</b><small>Quem está testando o app agora</small></span><em>›</em></button>`; return h }
@@ -6262,7 +6392,7 @@ async function A(act, t) {
       const em = val("swem").trim().toLowerCase(), pw = val("swpw"); if (!em || !pw) return toast("Preencha e-mail e senha.");
       if (S.swEnv) return; S.swEnv = 1;
       try {
-        const sb2 = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { global: { headers: { "x-pulso": "2026.12.11-01" } }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "tk-sw-tmp" } });
+        const sb2 = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "tk-sw-tmp" } });
         const r = await sb2.auth.signInWithPassword({ email: em, password: pw }); if (r.error || !r.data.session) { S.swEnv = 0; return toast("E-mail ou senha incorretos.") }
         const al = await sb2.from("alunos").select("id,nome").eq("user_id", r.data.user.id).maybeSingle(); if (!al.data) { S.swEnv = 0; return toast("Essa conta não é de aluno.") }
         const w = swGet(); w.a = { uid: r.data.user.id, at: r.data.session.access_token, rt: r.data.session.refresh_token, email: em }; swSet(w);
