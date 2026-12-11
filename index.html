@@ -938,7 +938,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.11-19";
+const VERSAO = "2026.12.11-20";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -5409,9 +5409,9 @@ function cqIcone(a) {
   return `<button class="aib cqib${novo ? " novo" : ""}" data-a="go" data-v="cofre" aria-label="Cofre de conquistas: ${ok.length}${novo ? ", tem conquista nova" : ""}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><b>${novo ? "" : ok.length}</b></button>`;
 }
 function conqSheet(a) {
-  if (!a || S.view !== "aluno" || document.querySelector(".uovl")) return ""; const ok = cofreLista(a).filter(m => m.ok); let sv = null; try { sv = JSON.parse(LS.g("tk_cq_v") || "null") } catch (e) { }
+  if (!a || S.view !== "aluno" || document.querySelector(".uovl:not(.cqsh)")) return ""; const ok = cofreLista(a).filter(m => m.ok); let sv = null; try { sv = JSON.parse(LS.g("tk_cq_v") || "null") } catch (e) { }
   if (!sv) { LS.s("tk_cq_v", JSON.stringify(ok.map(m => m.id))); return "" } const nv = ok.filter(m => !sv.includes(m.id)); if (!nv.length) return ""; const m = nv[0];
-  return `<div class="xovl uovl" data-a="cqok"><div class="xshx usx" data-a="noop"><div class="ubig">${m.ic}</div>${m.rar ? `<span class="cqrt ${m.rar}">${m.rar === "lend" ? "LENDÁRIA" : "RARA"}</span>` : ""}<h1>Nova conquista!</h1><p class="sub">${esc(m.t)}${nv.length > 1 ? ` e mais ${nv.length - 1}` : ""}</p><button class="btn" data-a="cqabre">🗝️ Ver no cofre</button><button class="btn alt" data-a="cqok">Fechar</button></div></div>`;
+  return `<div class="xovl uovl cqsh" data-a="cqok"><div class="xshx usx" data-a="noop"><div class="ubig">${m.ic}</div>${m.rar ? `<span class="cqrt ${m.rar}">${m.rar === "lend" ? "LENDÁRIA" : "RARA"}</span>` : ""}<h1>Nova conquista!</h1><p class="sub">${esc(m.t)}${nv.length > 1 ? ` e mais ${nv.length - 1}` : ""}</p><button class="btn" data-a="cqabre">🗝️ Ver no cofre</button><button class="btn alt" data-a="cqok">Fechar</button></div></div>`;
 }
 const cqMarca = () => { LS.s("tk_cq_v", JSON.stringify(cofreLista(D.aluno).filter(m => m.ok).map(m => m.id))) };
 AX.cqok = () => { cqMarca(); return keep() }; AX.cqabre = () => { cqMarca(); return go("cofre") };
