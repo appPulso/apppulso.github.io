@@ -919,7 +919,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.11-10";
+const VERSAO = "2026.12.11-11";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -2096,20 +2096,20 @@ function vFeed() {
   return h + rodape;
 }
 function vFbCentral() {
-  const f = S.ff || "todos", all = fbAll(), nl = all.filter(e => !e.lido).length, nd = all.filter(temDor).length, np = all.filter(e => e.esforco >= 4).length;
+  const f = ["pend", "dor", "pesado", "lidos"].includes(S.ff) ? S.ff : "pend", all = fbAll(), nl = all.filter(e => !e.lido).length, nd = all.filter(e => !e.lido && temDor(e)).length, np = all.filter(e => !e.lido && e.esforco >= 4).length, nli = all.length - nl;
   const lim = dLoc(new Date(Date.now() - 30 * 864e5)), rec = all.filter(e => e.data >= lim && e.esforco), med = rec.length ? (rec.reduce((s, e) => s + e.esforco, 0) / rec.length).toFixed(1).replace(".", ",") : "-";
   let h = `<button class="back" data-a="go" data-v="inicio">‹ Voltar</button><h1>Feedbacks</h1><p class="sub">O que os alunos disseram depois de treinar</p>`;
   h += `<div class="stats"><div class="stat"><b>${nl}</b><span>não lidos</span></div><div class="stat"><b>${med}</b><span>esforço médio (30 dias)</span></div><div class="stat"><b>${nd}</b><span>relataram dor</span></div></div>`;
   if (rec.length) h += `<h2>Como estão sentindo os treinos</h2><div class="card">${barras([1, 2, 3, 4, 5].map(n => rec.filter(e => e.esforco === n).length), ["Muito leve", "Leve", "Moder.", "Pesado", "M. pesado"], "var(--ac)")}<p class="sub" style="margin:4px 0 0">Quantidade de feedbacks por nível de esforço, nos últimos 30 dias.</p></div>`;
-  h += `<div class="chips">` + [["todos", "Todos", all.length], ["novos", "Não lidos", nl], ["dor", "Com dor", nd], ["pesado", "Muito pesado", np]].map(c => `<button class="chip" data-a="ff" data-f="${c[0]}" aria-pressed="${f === c[0]}">${c[1]} (${c[2]})</button>`).join("") + `</div>`;
-  if (nl) h += `<button class="mini" style="width:100%;margin-bottom:10px" data-a="lertodos">Marcar todos como lidos</button>`;
-  const L = all.filter(e => f === "novos" ? !e.lido : f === "dor" ? temDor(e) : f === "pesado" ? e.esforco >= 4 : true);
-  if (!L.length) return h + `<p class="empty">Nenhum feedback aqui.</p>`;
+  h += `<div class="chips">` + [["pend", "Pendentes", nl], ["dor", "Com dor", nd], ["pesado", "Muito pesado", np], ["lidos", "Lidos", nli]].map(c => `<button class="chip" data-a="ff" data-f="${c[0]}" aria-pressed="${f === c[0]}">${c[1]} (${c[2]})</button>`).join("") + `</div>`;
+  if (nl && f !== "lidos") h += `<button class="mini" style="width:100%;margin-bottom:10px" data-a="lertodos">Marcar todos como lidos</button>`;
+  const L = all.filter(e => f === "lidos" ? e.lido : !e.lido && (f === "dor" ? temDor(e) : f === "pesado" ? e.esforco >= 4 : true));
+  if (!L.length) return h + `<p class="empty">${f === "lidos" ? "Nenhum feedback lido ainda." : "Tudo em dia ✓ Nenhum feedback pendente."}</p>`;
   const mx = S.fmax || 12;
   L.slice(0, mx).forEach(e => {
     const a = alunoById(e.aluno_id), t = D.treinos.find(x => x.id === e.treino_id), nm = a ? a.nome : "Aluno", dor = temDor(e);
     const msg = `Oi ${nm.split(" ")[0]}! Vi seu feedback${t ? " do treino de " + t.grupo : ""}. ` + (dor ? "Você sentiu dor: onde foi e quando começou? Vamos ajustar o treino." : e.esforco >= 4 ? "Foi um treino pesado, né? Se precisar, eu ajusto as cargas." : "Mandou muito bem, continue assim! 💪");
-    h += `<div class="card fbc${e.lido ? "" : " nw"}"><div class="stu"><div class="av">${esc(nm.charAt(0))}</div><div class="n"><b>${esc(nm)}</b><span>${esc(t ? t.grupo : "Treino")} · ${br(e.data)}</span></div>${e.lido ? "" : `<span class="tag wn">Novo</span>`}</div><div class="esf"><span class="dts">${[1, 2, 3, 4, 5].map(n => `<i class="dt${n <= (e.esforco || 0) ? " on" : ""}"></i>`).join("")}</span><span>${ESF[e.esforco || 0] || "Sem nota de esforço"}</span>${dor ? `<span class="tag bd">⚠ Dor${e.dor_local ? ": " + esc(e.dor_local) : ""}</span>` : ""}</div>${e.comentario ? `<p class="qt">“${esc(e.comentario)}”</p>` : ""}${(e.cargas || []).filter(c => c.o).map(c => `<p class="sub" style="margin:6px 0 0">📝 <b>${esc(c.n)}:</b> ${esc(c.o)}</p>`).join("")}<div class="row" style="flex-wrap:wrap">${a && a.whatsapp ? `<a class="mini f" target="_blank" rel="noopener" href="https://wa.me/${waNum(a.whatsapp)}?text=${encodeURIComponent(msg)}">Responder</a>` : ""}${e.lido ? "" : `<button class="mini" data-a="lerfb" data-id="${e.id}">Marcar lido</button>`}${a ? `<button class="mini" data-a="veraluno" data-id="${a.id}">Ver aluno</button>` : ""}</div></div>`;
+    h += `<div class="card fbc${e.lido ? "" : " nw"}"><div class="stu"><div class="av">${esc(nm.charAt(0))}</div><div class="n"><b>${esc(nm)}</b><span>${esc(t ? t.grupo : "Treino")} · ${br(e.data)}</span></div>${e.lido ? "" : `<span class="tag wn">Novo</span>`}</div><div class="esf"><span class="dts">${[1, 2, 3, 4, 5].map(n => `<i class="dt${n <= (e.esforco || 0) ? " on" : ""}"></i>`).join("")}</span><span>${ESF[e.esforco || 0] || "Sem nota de esforço"}</span>${dor ? `<span class="tag bd">⚠ Dor${e.dor_local ? ": " + esc(e.dor_local) : ""}</span>` : ""}</div>${e.comentario ? `<p class="qt">“${esc(e.comentario)}”</p>` : ""}${(e.cargas || []).filter(c => c.o).map(c => `<p class="sub" style="margin:6px 0 0">📝 <b>${esc(c.n)}:</b> ${esc(c.o)}</p>`).join("")}<div class="row" style="flex-wrap:wrap">${a && a.whatsapp ? `<a class="mini f" target="_blank" rel="noopener" href="https://wa.me/${waNum(a.whatsapp)}?text=${encodeURIComponent(msg)}"${e.lido ? "" : ` data-a="fbresp" data-id="${e.id}"`}>Responder</a>` : ""}${e.lido ? "" : `<button class="mini" data-a="lerfb" data-id="${e.id}">Marcar lido</button>`}${a ? `<button class="mini" data-a="veraluno" data-id="${a.id}">Ver aluno</button>` : ""}</div></div>`;
   });
   if (L.length > mx) h += `<button class="btn alt" data-a="fmais">Mostrar mais (${L.length - mx})</button>`;
   return h;
@@ -5182,7 +5182,7 @@ function aguaCard(a) {
 }
 VX.ativ = function () { let h = vAtiv(); if (!D.aluno) return h; h = h.replace("<h1>Aeróbico e atividades</h1>", "<h1>Aeróbico e água</h1>"); const k = h.indexOf("</p>"); return k > 0 ? h.slice(0, k + 4) + aguaCard(D.aluno) + h.slice(k + 4) : aguaCard(D.aluno) + h };
 
-VX.feed = function () { const h = vFeed(), ev = evoSemana(); if (!ev) return h; const k = h.indexOf("</h1>"); return k > 0 ? h.slice(0, k + 5) + ev + h.slice(k + 5) : ev + h };
+VX.feed = function () { const h = vFeed(), ev = (S.ftf || "tudo") === "tudo" ? evoSemana() : ""; if (!ev) return h; const k = h.indexOf("</p>"); return k > 0 ? h.slice(0, k + 4) + ev + h.slice(k + 4) : ev + h };
 
 // ---------- cartões do Início ----------
 function xHomeA() { const a = D.aluno; if (!a) return ""; let h = testeBar(a) + unlHome(a) + fzHome() + duHome() + wrHome(a); h += tolSheet(a) + unlSheet(a); return h }
@@ -5693,8 +5693,10 @@ function evoSemana() {
   D.exec.forEach(x => (x.cargas || []).forEach(c => { const v = num(c.c); if (!v || !x.data) return; const k = x.aluno_id + "|" + c.n, m = M[k] || (M[k] = { a: x.aluno_id, n: c.n, ant: 0, nov: 0 }); if (x.data >= d7) m.nov = Math.max(m.nov, v); else m.ant = Math.max(m.ant, v) }));
   const L = Object.values(M).filter(m => m.ant > 0 && m.nov > m.ant && alunoById(m.a)).sort((a, b) => (b.nov - b.ant) / b.ant - (a.nov - a.ant) / a.ant).slice(0, 5);
   if (!L.length) return "";
-  return `<div class="card evoc"><b>📈 Evoluções da semana</b>${L.map(m => `<button class="evor" data-a="evoal" data-id="${m.a}"><span>${esc(m.n)}<small>${esc(alunoById(m.a).nome.split(" ")[0])}</small></span><b>${f(m.ant)} → ${f(m.nov)} kg</b></button>`).join("")}</div>`;
+  const vs = (() => { try { return JSON.parse(LS.g("tk_evovis") || "[]") } catch (_) { return [] } })(), ky = m => m.a + "|" + m.n + "|" + m.nov, L2 = L.filter(m => !vs.includes(ky(m))); if (!L2.length) return ""; S.evoK = L2.map(ky);
+  return `<div class="card evoc"><div class="exh"><b>📈 Evoluções da semana</b><button class="lnk" data-a="evovisto">✓ Visto</button></div>${L2.map(m => `<button class="evor" data-a="evoal" data-id="${m.a}"><span>${esc(m.n)}<small>${esc(alunoById(m.a).nome.split(" ")[0])}</small></span><b>${f(m.ant)} → ${f(m.nov)} kg</b></button>`).join("")}</div>`;
 }
+AX.evovisto = () => { let v = []; try { v = JSON.parse(LS.g("tk_evovis") || "[]") } catch (_) { } v = [...new Set(v.concat(S.evoK || []))].slice(-300); LS.s("tk_evovis", JSON.stringify(v)); toast("✓ Evoluções vistas. Novas aparecem aqui."); return keep() };
 
 function histcSheet() { let h = ""; if (S.histc) { const L = histCarga(D.aluno.id, S.histc).slice(0, 8), v = L.map(x => parseFloat(String(x.c).replace(",", ".")) || 0).reverse(), lb = L.map(x => br(x.d).slice(0, 5)).reverse();
     h += `<div class="sheetbg" data-a="histcx"><div class="sheet" data-a="noop" role="dialog" aria-modal="true" aria-label="Histórico de carga"><div class="exh" style="margin-bottom:6px"><b style="font-size:18px">${esc(S.histc)}</b><button class="x" data-a="histcx" aria-label="Fechar">×</button></div><p class="sub" style="margin:0 0 8px">Suas cargas nos últimos treinos</p>${v.some(x => x > 0) ? barras(v, lb, "var(--ac)", x => x ? x + "" : "") : ""}<div class="card list" style="margin:8px 0 0;padding:0 14px">${L.map(x => `<div class="kv"><span>${br(x.d)}</span><b>${x.c ? esc(x.c) + " kg" : "—"}${x.s ? ` · ${x.s} séries` : ""}</b></div>`).join("")}</div></div></div>` } return h }
@@ -6531,7 +6533,8 @@ async function A(act, t) {
     case "rmvideo": { if (!confirm("Remover o vídeo de " + d.n + "?")) return; const old = D.videos.find(v => v.exercicio === d.n); if (!old) return; await run(sb.from("videos").delete().eq("id", old.id)); if (old.path) sb.storage.from("videos").remove([old.path]); await loadPro(); return keep() }
     case "ff": S.ff = d.f; S.fmax = 12; return keep();
     case "fmais": S.fmax = (S.fmax || 12) + 12; return keep();
-    case "lerfb": await run(sb.from("execucoes").update({ lido: true }).eq("id", d.id)); await loadPro(); return keep();
+    case "lerfb": { const e = D.exec.find(x => x.id === d.id); if (e) e.lido = true; keep(); toast("✓ Lido · foi para a aba Lidos"); await run(sb.from("execucoes").update({ lido: true }).eq("id", d.id)); return }
+    case "fbresp": { const e = D.exec.find(x => x.id === d.id); if (e && !e.lido) { e.lido = true; setTimeout(keep, 400); sb.from("execucoes").update({ lido: true }).eq("id", d.id).then(() => { }) } return }
     case "lertodos": { const ids = D.exec.filter(e => !e.lido && (e.esforco || e.comentario)).map(e => e.id); if (ids.length) { await run(sb.from("execucoes").update({ lido: true }).in("id", ids)); await loadPro() } return keep() }
     case "veraluno": return go("detalhe", { sel: d.id });
     case "avt": S.avt = d.t; S.anedit = false; S.an = null; return render();
