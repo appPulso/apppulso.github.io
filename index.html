@@ -624,7 +624,7 @@ const SUPABASE_KEY = "sb_publishable_0V7fEaNGcK9f1lRyKHfKpg_IFgikdCm";
 const SITE = location.origin + location.pathname; // endereço onde o app foi publicado
 // ===========================================================================================
 
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage } });
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { global: { headers: { "x-pulso": "2026.12.11-01" } }, auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage } });
 const $ = s => document.querySelector(s), app = $("#app");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const toast = t => { const e = $("#toast"); e.textContent = t; e.className = "on"; clearTimeout(toast.h); toast.h = setTimeout(() => e.className = "", 2800) };
@@ -649,7 +649,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.10-09";
+const VERSAO = "2026.12.11-01";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -676,7 +676,7 @@ async function loadPro() {
   D.agenda.sort((a, b) => a.inicio.localeCompare(b.inicio)); cacheSave();
 }
 async function loadAluno() {
-  iaCfgLoad();
+  iaCfgLoad(); if (!loadAluno.v) { loadAluno.v = 1; sb.rpc("app_visto", { p_v: VERSAO }).then(() => { }).catch(() => { }) }
   D.aluno = (await run(sb.from("alunos").select("*").maybeSingle()));
   if (!D.aluno) return;
   D.pers = (await sb.from("personals").select("*").eq("id", D.aluno.personal_id).maybeSingle()).data;
@@ -2414,17 +2414,17 @@ function vAtiv() {
 }
 
 // ---------- biblioteca de exercícios ----------
-// compacta no próprio celular: até 640px, sem áudio, ~0,9 Mbps, no máximo 60 s
+// compacta no próprio celular: até 540px, sem áudio, ~0,65 Mbps, no máximo 60 s
 async function compVideo(f, prog) {
   if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
   const mt = ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(t => { try { return MediaRecorder.isTypeSupported(t) } catch (e) { return false } }); if (!mt) return null;
   const url = URL.createObjectURL(f), v = document.createElement("video"), box = document.createElement("div"); box.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:.01;pointer-events:none;z-index:-1"; box.appendChild(v); document.body.appendChild(box); v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto"; v.src = url;
   try {
     await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error("não abriu")); setTimeout(() => no(new Error("demorou")), 15000) });
-    const dur = Math.min(isFinite(v.duration) && v.duration > 0 ? v.duration : 60, 60), sc = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)), W = Math.round(v.videoWidth * sc / 2) * 2, H = Math.round(v.videoHeight * sc / 2) * 2;
+    const dur = Math.min(isFinite(v.duration) && v.duration > 0 ? v.duration : 60, 60), sc = Math.min(1, 540 / Math.max(v.videoWidth, v.videoHeight)), W = Math.round(v.videoWidth * sc / 2) * 2, H = Math.round(v.videoHeight * sc / 2) * 2;
     if (!W || !H) return null;
     const c = document.createElement("canvas"); c.width = W; c.height = H; box.appendChild(c); const x = c.getContext("2d"), st = c.captureStream(30);
-    const rec = new MediaRecorder(st, { mimeType: mt, videoBitsPerSecond: 900000 }), parts = []; rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data) };
+    const rec = new MediaRecorder(st, { mimeType: mt, videoBitsPerSecond: 650000 }), parts = []; rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data) };
     const parou = new Promise(r => rec.onstop = r); let acabou = false;
     const fim = () => { if (acabou) return; acabou = true; try { v.pause() } catch (e) { } if (rec.state !== "inactive") rec.stop() };
     v.onended = fim; x.drawImage(v, 0, 0, W, H); rec.start(1000); await v.play();
@@ -4534,9 +4534,25 @@ function jogosPro() {
 
 document.addEventListener("change", async ev => { const t = ev.target; if (!t || !t.dataset || !t.dataset.jogo || !D.me) return; D.me.auto = Object.assign({}, D.me.auto || {}); D.me.auto.jogos = Object.assign(jogosCfg(D.me), { [t.dataset.jogo]: t.checked }); const r = await sb.from("personals").update({ auto: D.me.auto }).eq("id", D.me.id); if (r.error) fail(r.error); else toast("Salvo ✅") });
 
+
+// ---------- alunos que ainda usam o app antigo (endereço velho) ----------
+const NOVO_APP = "https://apppulso.github.io";
+function antigosL() { const lim = ymdL(new Date(Date.now() - 21 * 864e5)); return (D.alunos || []).filter(a => a.user_id && !a.app_visto && (D.exec.some(e => e.aluno_id === a.id && e.data >= lim) || String(a.criado_em || "") >= lim)) }
+function antigosCard() { const L = antigosL(); if (!L.length || LS.g("tk_antok") === hoje()) return ""; return `<button class="mrow" data-a="go" data-v="antigos"><span>📲</span><span><b>${L.length} aluno${L.length > 1 ? "s" : ""} no app antigo</b><small>Eles gastam muito tráfego com vídeos. Toque para avisar</small></span><em>›</em></button>` }
+const antMsg = a => `Oi ${pn1(a.nome)}! O app de treinos mudou de endereço e a versão antiga vai parar de mostrar os vídeos. É rapidinho: abra ${NOVO_APP} no Safari (ou Chrome), toque em Compartilhar → Adicionar à Tela de Início e entre com seu e-mail e senha. Depois pode apagar o ícone antigo. 💪`;
+VX.antigos = () => {
+  if (S.role === "aluno") { setTimeout(() => go("aluno"), 0); return "" }
+  const L = antigosL(); let h = `<button class="back" data-a="go" data-v="inicio">‹ Voltar</button><h1>📲 App antigo</h1><p class="sub">Estes alunos treinaram nos últimos 21 dias, mas ainda não abriram a versão nova do app. A versão antiga baixa os vídeos de novo a cada treino e é ela que gasta o tráfego do Supabase. Na versão antiga os vídeos deixam de aparecer, então avise para eles instalarem pelo endereço novo.</p>`;
+  if (!L.length) return h + `<p class="empty">Todo mundo já está na versão nova ✅</p>`;
+  h += `<button class="btn" data-a="antav">🔔 Avisar todos pelo app (${L.length})</button><div class="card list" style="padding:2px 14px">${L.map(a => `<div class="xexr"><span class="xexb"><b>${esc(a.nome)}</b><small>${a.whatsapp ? esc(a.whatsapp) : "sem WhatsApp"}</small></span>${a.whatsapp ? `<a class="mini f" href="https://wa.me/${waNum(a.whatsapp)}?text=${encodeURIComponent(antMsg(a))}" target="_blank" rel="noopener">💬 Avisar</a>` : ""}</div>`).join("")}</div><button class="lnk" data-a="antok" style="display:block;margin:6px auto">Esconder o aviso do Início hoje</button><p class="sub" style="font-size:12.5px">Quando o aluno abrir o app novo, ele sai desta lista sozinho.</p>`;
+  return h;
+};
+AX.antok = () => { LS.s("tk_antok", hoje()); return go("inicio") };
+AX.antav = async () => { const L = antigosL(); if (!L.length) return; if (!confirm(`Mandar o aviso para ${L.length} aluno${L.length > 1 ? "s" : ""}? Chega como notificação e fica no app deles.`)) return; const r = await sb.from("notificacoes").insert(L.map(a => ({ personal_id: D.me.id, aluno_id: a.id, titulo: "📲 O app mudou de endereço", mensagem: `Abra ${NOVO_APP}, adicione à tela de início e entre com seu e-mail e senha. A versão antiga vai parar de mostrar os vídeos.` }))); if (r.error) return fail(r.error); toast("Aviso enviado ✅") };
+
 // ---------- cartões do Início ----------
 function xHomeA() { const a = D.aluno; if (!a) return ""; let h = testeBar(a) + fzHome() + duHome() + wrHome(a); h += tolSheet(a); return h }
-function xHomeP() { let h = ""; const n = (D.alunos || []).filter(a => a.teste_ate && !(a.vencimento && a.vencimento > a.teste_ate) && (dias(a.teste_ate) >= -1 || a.teste_quer)).length; if (n) h += `<button class="mrow" data-a="cvtab" data-v="teste" data-go="1"><span>🎁</span><span><b>Teste grátis (${n})</b><small>Quem está testando o app agora</small></span><em>›</em></button>`; return h }
+function xHomeP() { let h = antigosCard(); const n = (D.alunos || []).filter(a => a.teste_ate && !(a.vencimento && a.vencimento > a.teste_ate) && (dias(a.teste_ate) >= -1 || a.teste_quer)).length; if (n) h += `<button class="mrow" data-a="cvtab" data-v="teste" data-go="1"><span>🎁</span><span><b>Teste grátis (${n})</b><small>Quem está testando o app agora</small></span><em>›</em></button>`; return h }
 
 function vCeleb() {
   const c = S.celeb; if (!c) return vAluno();
@@ -5762,7 +5778,7 @@ async function A(act, t) {
       const em = val("swem").trim().toLowerCase(), pw = val("swpw"); if (!em || !pw) return toast("Preencha e-mail e senha.");
       if (S.swEnv) return; S.swEnv = 1;
       try {
-        const sb2 = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "tk-sw-tmp" } });
+        const sb2 = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { global: { headers: { "x-pulso": "2026.12.11-01" } }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "tk-sw-tmp" } });
         const r = await sb2.auth.signInWithPassword({ email: em, password: pw }); if (r.error || !r.data.session) { S.swEnv = 0; return toast("E-mail ou senha incorretos.") }
         const al = await sb2.from("alunos").select("id,nome").eq("user_id", r.data.user.id).maybeSingle(); if (!al.data) { S.swEnv = 0; return toast("Essa conta não é de aluno.") }
         const w = swGet(); w.a = { uid: r.data.user.id, at: r.data.session.access_token, rt: r.data.session.refresh_token, email: em }; swSet(w);
