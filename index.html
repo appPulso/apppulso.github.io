@@ -938,7 +938,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.11-20";
+const VERSAO = "2026.12.11-21";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -959,6 +959,7 @@ async function loadPro() {
   r.forEach(x => { if (x.error) fail(x.error) });
   dzPartLoad();
   ["checkins", "habitos", "videos_exec", "produtos", "produto_vendas", "indicacoes"].forEach((t, i) => sb.from(t).select("*").then(x => { if (!x.error) { D[["ck", "hab", "vex", "prod", "pvend", "ind"][i]] = x.data || []; if (["detalhe", "inicio"].includes(S.view)) keep() } })); stLoad();
+  sb.from("extras").select("*").then(x => { if (!x.error) { D.extras = x.data || []; if (["cofre", "detalhe"].includes(S.view)) keep() } });
   [D.alunos, D.per, D.treinos, D.exec, D.leads, D.agenda, D.videos, D.aval, D.anam, D.notif, D.premios, D.resg, D.bonus, D.pag, D.modelos, D.desaf, D.parc, D.msg, D.ativ, D.metas, D.humor, D.mural, D.reac, D.rank, D.agua, D.dieta] = r.map(x => x.data || []);
   D.alunos.sort((a, b) => b.criado_em.localeCompare(a.criado_em));
   D.leads.sort((a, b) => b.criado_em.localeCompare(a.criado_em));
@@ -5370,6 +5371,39 @@ document.addEventListener("input", ev => { const t = ev.target; if (!t) return; 
 // ================= cofre, antes e depois, renovação, dores, hall da fama, resumo pós-treino =================
 const ymL = d => d.slice(0, 7), mesNm = ym => { const [y, m] = ym.split("-"); return MESES[+m - 1] + (y !== hoje().slice(0, 4) ? "/" + y.slice(2) : "") };
 // ---------- cofre de conquistas ----------
+// ---------- conquistas extras: cardio, core, hábitos e marcos ----------
+function cqMais(a, ex) {
+  const nth = (L, k) => L[k - 1] || null, ds = ex.map(e => e.data), at = D.ativ.filter(x => x.aluno_id === a.id).sort((x, y) => x.data.localeCompare(y.data));
+  const isC = n => exTipo({ n }) === "cardio", isAb = n => /abdom|crunch|infra|obliq|prancha|hollow|canivete/.test(semAc(n || ""));
+  const cdEx = ex.filter(e => (e.cargas || []).some(c => c && c.s > 0 && isC(c.n))).map(e => e.data), cdAll = [...cdEx, ...at.map(x => x.data)].sort();
+  const minDia = {}; at.forEach(x => minDia[x.data] = (minDia[x.data] || 0) + (+x.minutos || 0)); const minTot = at.reduce((s, x) => s + (+x.minutos || 0), 0);
+  const XT = (D.extras || []).filter(x => x.aluno_id === a.id).sort((x, y) => String(x.criado_em).localeCompare(String(y.criado_em))), pr = XT.filter(x => x.tipo === "prancha"), prMax = Math.max(0, ...pr.map(x => +x.valor)), prTot = pr.reduce((s, x) => s + (+x.valor || 0), 0);
+  const prQ = s => { const x = pr.find(y => +y.valor >= s); return x ? x.data || String(x.criado_em).slice(0, 10) : null };
+  const abdS = XT.filter(x => x.tipo === "abd").reduce((s, x) => s + (+x.valor || 0), 0) + ex.reduce((s, e) => s + (e.cargas || []).filter(c => c && isAb(c.n) && !/prancha/.test(semAc(c.n))).reduce((t, c) => t + (+c.s || 0), 0), 0);
+  const W = {}, M = {}; [...ds, ...at.map(x => x.data)].forEach(d => { const w = wkOf(d); W[w] = (W[w] || 0) + 1 }); ds.forEach(d => { const m = d.slice(0, 7); M[m] = (M[m] || 0) + 1 });
+  const CW = {}; cdAll.forEach(d => { const w = wkOf(d); CW[w] = (CW[w] || 0) + 1 });
+  const fds = ds.filter(d => [0, 6].includes(new Date(d + "T12:00").getDay())), vol = ex.reduce((s, e) => s + (+e.volume || 0), 0), R = recordes(a.id), up = R.filter(r => r.v > r.f);
+  const ini = ds[0], mesesDe = n => { if (!ini) return null; const d = new Date(ini + "T12:00"); d.setMonth(d.getMonth() + n); const y = ymdL(d); return y <= hoje() ? y : null };
+  const agOk = D.agua.filter(x => x.aluno_id === a.id && +x.copos >= 8).map(x => x.data).sort(), tipos = new Set(at.map(x => x.tipo)).size;
+  const vex = (D.vex || []).filter(x => x.aluno_id === a.id), ind = (D.ind || []).filter(x => x.indicador_id === a.id), ck = (D.ck || []).filter(x => x.aluno_id === a.id), av = D.aval.filter(x => x.aluno_id === a.id).map(x => x.data).sort();
+  const I = (id, ic, t, cat, ok, dt) => ({ id, ic, t, cat, ok: !!ok, _dt: ok ? dt || null : null });
+  return [
+    I("t5", "✋", "5 treinos", "tr", ds.length >= 5, nth(ds, 5)), I("t150", "🏛️", "150 treinos", "tr", ds.length >= 150, nth(ds, 150)), I("t200", "🗿", "200 treinos", "tr", ds.length >= 200, nth(ds, 200)),
+    I("fds5", "🛋️", "5 treinos no fim de semana", "tr", fds.length >= 5, nth(fds, 5)), I("fds20", "🏖️", "20 treinos no fim de semana", "tr", fds.length >= 20, nth(fds, 20)),
+    I("sem3", "📆", "3 treinos na mesma semana", "tr", Object.values(W).some(v => v >= 3)), I("sem5", "🗓️", "5 treinos na mesma semana", "tr", Object.values(W).some(v => v >= 5)),
+    I("mes20", "📚", "20 treinos em um mês", "tr", Object.values(M).some(v => v >= 20)), I("dur60", "⏱️", "Treino de 1 hora", "tr", ex.some(e => +e.duracao_seg >= 3600)),
+    I("m3", "🌱", "3 meses treinando", "tr", mesesDe(3), mesesDe(3)), I("m6", "🌳", "6 meses treinando", "tr", mesesDe(6), mesesDe(6)), I("ano1", "🎂", "1 ano treinando", "tr", mesesDe(12), mesesDe(12)),
+    I("v10", "🐘", "10 toneladas num treino", "cg", ex.some(e => +e.volume >= 10000)), I("vt100", "🚛", "100 toneladas no total", "cg", vol >= 1e5), I("vt500", "🏗️", "500 toneladas no total", "cg", vol >= 5e5),
+    I("r30", "🛫", "+30 kg em um exercício", "cg", R.some(r => r.v - r.f >= 30)), I("r50", "🛰️", "+50 kg em um exercício", "cg", R.some(r => r.v - r.f >= 50)), I("rec5", "🎖️", "Evoluiu carga em 5 exercícios", "cg", up.length >= 5),
+    I("cd1", "👟", "Primeiro cardio", "cd", cdAll.length >= 1, nth(cdAll, 1)), I("cd10", "🏃", "10 cardios", "cd", cdAll.length >= 10, nth(cdAll, 10)), I("cd25", "🚴", "25 cardios", "cd", cdAll.length >= 25, nth(cdAll, 25)), I("cd50", "🏅", "50 cardios", "cd", cdAll.length >= 50, nth(cdAll, 50)),
+    I("c30", "⏳", "30 min de cardio num dia", "cd", Object.values(minDia).some(v => v >= 30)), I("c60", "🔋", "1 hora de cardio num dia", "cd", Object.values(minDia).some(v => v >= 60)), I("c300", "🌍", "5 horas de cardio no total", "cd", minTot >= 300),
+    I("at20", "🧭", "20 atividades livres", "cd", at.length >= 20, at[19] && at[19].data), I("var3", "🎨", "3 tipos de atividade", "cd", tipos >= 3), I("int", "💥", "Atividade intensa", "cd", at.some(x => /alta|intens|forte/i.test(x.intensidade || ""))), I("cdsem", "🔁", "Cardio 3x na mesma semana", "cd", Object.values(CW).some(v => v >= 3)),
+    I("p30", "🧱", "30s de prancha", "ab", prMax >= 30, prQ(30)), I("p60", "⏲️", "1 min de prancha", "ab", prMax >= 60, prQ(60)), I("p90", "🪨", "1min30 de prancha", "ab", prMax >= 90, prQ(90)), I("p120", "🛡️", "2 min de prancha", "ab", prMax >= 120, prQ(120)), I("p180", "🏰", "3 min de prancha", "ab", prMax >= 180, prQ(180)),
+    I("ptot", "🧮", "10 min de prancha somados", "ab", prTot >= 600), I("abd1", "🔥", "Primeiro abdômen", "ab", abdS >= 1), I("abd50", "🍫", "50 séries de abdômen", "ab", abdS >= 50), I("abd200", "🗡️", "200 séries de abdômen", "ab", abdS >= 200),
+    I("ag1", "🥛", "Primeiro dia com água em dia", "hb", agOk.length >= 1, agOk[0]), I("ag30", "🌊", "30 dias com água em dia", "hb", agOk.length >= 30, agOk[29]), I("vex1", "🎥", "Enviou vídeo de execução", "hb", vex.length >= 1),
+    I("ind1", "🤝", "Indicou um amigo", "hb", ind.length >= 1), I("ck1", "📋", "Primeiro check-in", "hb", ck.length >= 1), I("av3", "📐", "3 avaliações feitas", "hb", av.length >= 3, av[2])
+  ];
+}
 function cofreLista(a) {
   const ex = D.exec.filter(e => e.aluno_id === a.id).sort((x, y) => (x.criado_em || x.data).localeCompare(y.criado_em || y.data)), nth = k => ex[k - 1] ? ex[k - 1].data : null;
   const R = recordes(a.id), top = R[0], hr = e => { const t = e.criado_em ? new Date(e.criado_em) : null; return t ? t.getHours() : 12 }, noite = ex.filter(e => hr(e) >= 18), cedo = ex.filter(e => hr(e) < 8);
@@ -5382,14 +5416,15 @@ function cofreLista(a) {
     { id: "rec1", ic: "🏆", t: "Primeiro recorde", cat: "cg", ok: R.some(r => r.v > r.f) },
     { id: "r20", ic: "🚀", t: "+20 kg em um exercício", cat: "cg", ok: R.some(r => r.v - r.f >= 20) },
     { id: "noite10", ic: "🌙", t: "10 treinos à noite", cat: "tr", ok: noite.length >= 10 }, { id: "cedo10", ic: "🌅", t: "10 treinos antes das 8h", cat: "tr", ok: cedo.length >= 10 },
-    { id: "pod", ic: "🥉", t: "Pódio em desafio", cat: "dz", ok: pod }, { id: "camp", ic: "🏅", t: "Campeão de desafio", cat: "dz", ok: campeao }];
+    { id: "pod", ic: "🥉", t: "Pódio em desafio", cat: "dz", ok: pod }, { id: "camp", ic: "🏅", t: "Campeão de desafio", cat: "dz", ok: campeao }, ...cqMais(a, ex)];
+  L.forEach(m => { if (m._dt) dt[m.id] = m._dt });
   if (dt.t1) dt.mes1 = (() => { const d = new Date(ex[0].data + "T12:00:00"); d.setDate(d.getDate() + 30); return ymdL(d) })(); dt.noite10 = noite[9] && noite[9].data; dt.cedo10 = cedo[9] && cedo[9].data;
   const rc = S.conqR, tot = rc ? +rc.tot : 0;
   return L.filter((m, i, A) => A.findIndex(x => x.id === m.id) === i).map(m => { const n = rc && rc.c ? +(rc.c[m.id] || 0) : null, pct = tot >= 5 && n != null ? n / tot : null; return Object.assign(m, { dt: m.ok ? dt[m.id] || null : null, det: det[m.id] || "", n, tot, rar: m.ok && pct != null ? pct <= .1 ? "lend" : pct <= .25 ? "rara" : "" : "" }) });
 }
 let conqSyncOk = 0;
 function conqSync(a) { if (!a || conqSyncOk || !navigator.onLine) return; conqSyncOk = 1; const ok = cofreLista(a).filter(m => m.ok).map(m => m.id); sb.rpc("conq_sync", { p: ok }).then(r => { if (r.data) { S.conqR = r.data; if (["pontos", "cofre"].includes(S.view)) keep() } }, () => { }) }
-const CQCAT = [["all", "Todas"], ["tr", "Treinos"], ["cg", "Cargas"], ["sq", "Sequência"], ["dz", "Desafios"], ["ou", "Outras"]];
+const CQCAT = [["all", "Todas"], ["tr", "Treinos"], ["cg", "Cargas"], ["cd", "Cardio"], ["ab", "Core"], ["sq", "Sequência"], ["dz", "Desafios"], ["hb", "Hábitos"], ["ou", "Outras"]];
 const cqTile = m => `<button class="cqm${m.ok ? "" : " off"} ${m.rar}" data-a="cqver" data-id="${m.id}">${m.rar === "rara" ? `<span class="rt">RARA</span>` : m.rar === "lend" ? `<span class="rt">LENDÁRIA</span>` : ""}<i>${m.ic}</i><b>${esc(m.t)}</b><small>${m.ok ? m.dt ? "em " + br(m.dt).slice(0, 5) : "conquistada" : "🔒 bloqueada"}</small></button>`;
 function cofreMini(a) { const L = cofreLista(a), ok = L.filter(m => m.ok), ult = ok.filter(m => m.dt).sort((x, y) => y.dt.localeCompare(x.dt)).slice(0, 3); conqSync(a); return `<h2>Cofre de conquistas</h2><button class="card cqmini" data-a="go" data-v="cofre"><span style="font-size:34px">🗝️</span><span style="flex:1;text-align:left"><b>${ok.length} de ${L.length} conquistas</b><span class="unlbar sm"><i style="width:${Math.round(ok.length / L.length * 100)}%"></i></span><small>${ult.length ? "Últimas: " + ult.map(m => m.ic).join(" ") : "Toque para ver"}</small></span><em>›</em></button>` }
 VX.cofre = function () {
