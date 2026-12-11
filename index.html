@@ -700,6 +700,26 @@ html[data-dsg="lab"] #app .card,html[data-dsg="lab"] #app .aln{border-top:2px so
 @media (prefers-reduced-motion:reduce){.ucf{display:none}.usx,.ubig{animation:none}}
 .ucel{text-align:center}.unlrow .unlbar{width:100%}
 .ucfg label{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.ucfg label:last-child{border:0}.ucfg span{flex:1;font-size:14px;display:flex;align-items:center;flex-wrap:wrap}.ucfg span small{width:100%;font-size:11.5px;color:var(--mute)}.ucfg input{width:78px;margin:0;text-align:right;padding:8px 10px}.ucfg b{font-size:12px;color:var(--mute)}
+/* designs também no lado do personal e telas gerais */
+html[data-dsg="arena"] #app .mrow,html[data-dsg="arena"] #app .mq,html[data-dsg="arena"] #app .htabs,html[data-dsg="arena"] #app .setc,html[data-dsg="arena"] #app .evoc{border-radius:4px!important;border-left:4px solid var(--ac)!important}
+html[data-dsg="arena"] #app .mtiles button{border-radius:4px!important;background:var(--ac)!important;clip-path:polygon(0 0,100% 0,94% 100%,0 100%);font-family:Anton,Impact,var(--ff),sans-serif;font-weight:400;font-size:19px;text-transform:uppercase;letter-spacing:.02em}
+html[data-dsg="arena"] #app .mrow b,html[data-dsg="arena"] #app .msec b,html[data-dsg="arena"] #app .htabs button{font-family:Anton,Impact,var(--ff),sans-serif!important;font-weight:400!important;text-transform:uppercase;letter-spacing:.03em}
+html[data-dsg="arena"] #app .mqi i{border-radius:6px!important;transform:skewX(-8deg)}html[data-dsg="arena"] #app .htabs button[aria-pressed="true"]{border-radius:3px!important}
+html[data-dsg="bento"] #app .mrow,html[data-dsg="bento"] #app .mq,html[data-dsg="bento"] #app .htabs,html[data-dsg="bento"] #app .setc,html[data-dsg="bento"] #app .evoc,html[data-dsg="bento"] #app .mtiles button{border-radius:26px!important}
+html[data-dsg="bento"] #app .mtiles{grid-template-columns:1.4fr 1fr}html[data-dsg="bento"] #app .mtiles button{min-height:118px;font-size:16px}html[data-dsg="bento"] #app .mtiles button:nth-child(2){background:var(--sf)!important;color:var(--ink);border:1px solid var(--line)}
+html[data-dsg="bento"] #app .mrow{background:var(--sf);border:1px solid var(--line)!important;padding:14px 16px!important;margin:0 0 10px}html[data-dsg="bento"] #app .mqi i{border-radius:18px!important}
+html[data-dsg="minimal"] #app .mq,html[data-dsg="minimal"] #app .htabs,html[data-dsg="minimal"] #app .setc,html[data-dsg="minimal"] #app .evoc{background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;box-shadow:none!important}
+html[data-dsg="minimal"] #app .mrow{background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;box-shadow:none!important}
+html[data-dsg="minimal"] #app .mtiles button{background:transparent!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:2px!important;box-shadow:none!important;font-weight:500}html[data-dsg="minimal"] #app .mtiles button span{filter:grayscale(1)}
+html[data-dsg="minimal"] #app .mqi i{background:transparent!important;border:1px solid var(--line);box-shadow:none!important;filter:grayscale(1)}html[data-dsg="minimal"] #app .htabs button[aria-pressed="true"]{background:transparent!important;color:var(--ink)!important;border-bottom:2px solid var(--ink)!important;border-radius:0!important;box-shadow:none!important}
+html[data-dsg="hud"] #app .mrow,html[data-dsg="hud"] #app .mq,html[data-dsg="hud"] #app .htabs,html[data-dsg="hud"] #app .setc,html[data-dsg="hud"] #app .evoc{background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 12%,#0b0e16),color-mix(in srgb,var(--ac) 7%,#090b11))!important;border:1px solid color-mix(in srgb,var(--ac) 33%,transparent)!important;border-radius:10px!important}
+html[data-dsg="hud"] #app .mrow{padding:12px!important;margin:0 0 8px}html[data-dsg="hud"] #app .mrow b,html[data-dsg="hud"] #app .msec b{font-family:"DejaVu Sans Mono",ui-monospace,monospace;letter-spacing:.04em}
+html[data-dsg="hud"] #app .mtiles button{background:linear-gradient(90deg,color-mix(in srgb,var(--ac) 30%,transparent),color-mix(in srgb,var(--ac2,var(--ac)) 18%,transparent))!important;border:1px solid var(--ac)!important;border-radius:10px!important;box-shadow:0 0 18px color-mix(in srgb,var(--ac) 25%,transparent);font-family:"DejaVu Sans Mono",ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;font-size:13px}
+html[data-dsg="hud"] #app .mqi i{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);border-radius:0!important;background:linear-gradient(135deg,var(--ac),var(--ac2,var(--ac)))!important}
+html[data-dsg="lab"] #app .mrow,html[data-dsg="lab"] #app .mq,html[data-dsg="lab"] #app .htabs,html[data-dsg="lab"] #app .setc,html[data-dsg="lab"] #app .evoc{background:#13161a!important;border:1px solid #262b33!important;border-radius:6px!important;box-shadow:none!important}
+html[data-dsg="lab"] #app .mrow{padding:12px!important;margin:0 0 6px}html[data-dsg="lab"] #app .mtiles button{background:#13161a!important;border:1px solid #262b33!important;border-top:3px solid var(--ac)!important;border-radius:6px!important;box-shadow:none!important;font-weight:600}
+html[data-dsg="lab"] #app .mqi i{border-radius:8px!important;box-shadow:none!important}html[data-dsg="lab"] #app .htabs button[aria-pressed="true"]{border-radius:4px!important;background:var(--ac)!important}
+.dvpv{border:1px dashed var(--line);border-radius:18px;padding:12px;margin:10px 0 16px}.dvpv>*:not(small){pointer-events:none}.dvpv>small{display:block;color:var(--mute);font-size:12px;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -741,7 +761,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.11-05";
+const VERSAO = "2026.12.11-06";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -4677,10 +4697,19 @@ function dsgAplicar() {
 // ---------- Personalizar: design do app ----------
 function dsgPersonalizar(e) {
   const seg = (k, L) => `<div class="htabs dsgseg">${L.map(([v, n]) => `<button data-a="estset" data-k="${k}" data-v="${v}" aria-pressed="${(e[k] || "") === v}">${n}</button>`).join("")}</div>`;
-  let h = `<h2>Design do app</h2><p class="sub" style="margin:-4px 0 10px">Muda o visual do app inteiro, para você e para todos os seus alunos.</p><div class="dsgg">${DSG.map(([k, n, d]) => `<button class="dsgc dsg-${k}" data-a="estset" data-k="design" data-v="${k}" aria-pressed="${(e.design || "classico") === k}"><i class="pv"><i></i><i></i><i></i></i><b>${n}</b><small>${d}</small></button>`).join("")}</div>`;
+  let h = `<h2>Design do app</h2><p class="sub" style="margin:-4px 0 10px">Muda o visual do app inteiro, para você e para todos os seus alunos.</p><div class="dsgg">${DSG.map(([k, n, d]) => `<button class="dsgc dsg-${k}" data-a="estset" data-k="design" data-v="${k}" aria-pressed="${(e.design || "classico") === k}"><i class="pv"><i></i><i></i><i></i></i><b>${n}</b><small>${d}</small></button>`).join("")}</div>` + dsgVerAluno();
   h += `<div class="card"><b>Tema pronto</b><p class="sub" style="margin:2px 0 8px">Troca as cores de uma vez. O Clean deixa o app claro.</p><div class="dsgpre">${DSG_PRE.map(([k, n, c1, c2]) => `<button data-a="estset" data-k="preset" data-v="${k}" aria-pressed="${(e.preset || "") === k}"><i style="background:${c1 ? `linear-gradient(135deg,${c1},${c2})` : "var(--line)"}"></i>${n}</button>`).join("")}</div>`;
   h += `<b style="display:block;margin-top:16px">Cantos</b>${seg("cantos", DSG_OPC.cantos)}<b style="display:block;margin-top:14px">Fundo</b>${seg("fundo", DSG_OPC.fundo)}<b style="display:block;margin-top:14px">Cartões</b>${seg("cartoes", DSG_OPC.cartoes)}<b style="display:block;margin-top:14px">Densidade</b>${seg("dens", DSG_OPC.dens)}</div>`;
   return h;
+}
+
+// ---------- prévia: Início do aluno no design escolhido (lado do personal) ----------
+function dsgVerAluno() {
+  const d = document.documentElement.dataset.dsg; if (!d || d === "classico") return `<div class="dvpv"><small>No Clássico o Início do aluno fica como sempre.</small></div>`;
+  const L = (D.alunos || []).filter(a => !a.arquivado), a = L.find(x => x.id === S.dvAl) || L.find(x => D.exec.some(e => e.aluno_id === x.id)) || L[0]; if (!a) return "";
+  const T0 = D.treinos, A0 = D.aluno; let h = "";
+  try { D.treinos = (T0 || []).filter(t => t.aluno_id === a.id); D.aluno = a; h = dsgHomeA(a) } catch (e) { console.error(e); h = "" } finally { D.treinos = T0; D.aluno = A0 }
+  return `<div class="dvpv"><small>👁 Assim aparece no Início de ${esc(pn1(a.nome))} (dados reais):</small>${h}</div>`;
 }
 // ---------- dados do Início ----------
 function hojeTreino() { const hjD = new Date().getDay(), tHj = D.treinos.find(t => !t.arquivado && t.dia === hjD); if (tHj) return tHj; const x = D.treinos.filter(t => !t.arquivado).map(t => ({ t, l: execDe(t).map(e => e.data).pop() || "" })).sort((p, q) => p.l.localeCompare(q.l) || p.t.ordem - q.t.ordem)[0]; return x && x.t }
