@@ -649,7 +649,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.11-01";
+const VERSAO = "2026.12.11-02";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -4537,12 +4537,14 @@ document.addEventListener("change", async ev => { const t = ev.target; if (!t ||
 
 // ---------- alunos que ainda usam o app antigo (endereço velho) ----------
 const NOVO_APP = "https://apppulso.github.io";
-function antigosL() { const lim = ymdL(new Date(Date.now() - 21 * 864e5)); return (D.alunos || []).filter(a => a.user_id && !a.app_visto && (D.exec.some(e => e.aluno_id === a.id && e.data >= lim) || String(a.criado_em || "") >= lim)) }
+// só conta quem concluiu treino depois que a versão nova começou a se identificar e nunca abriu a versão nova
+const ANT0 = "2026-12-11T03:00:00Z";
+function antigosL() { return (D.alunos || []).filter(a => a.user_id && !a.app_visto && D.exec.some(e => e.aluno_id === a.id && String(e.criado_em || "") > ANT0)) }
 function antigosCard() { const L = antigosL(); if (!L.length || LS.g("tk_antok") === hoje()) return ""; return `<button class="mrow" data-a="go" data-v="antigos"><span>📲</span><span><b>${L.length} aluno${L.length > 1 ? "s" : ""} no app antigo</b><small>Eles gastam muito tráfego com vídeos. Toque para avisar</small></span><em>›</em></button>` }
 const antMsg = a => `Oi ${pn1(a.nome)}! O app de treinos mudou de endereço e a versão antiga vai parar de mostrar os vídeos. É rapidinho: abra ${NOVO_APP} no Safari (ou Chrome), toque em Compartilhar → Adicionar à Tela de Início e entre com seu e-mail e senha. Depois pode apagar o ícone antigo. 💪`;
 VX.antigos = () => {
   if (S.role === "aluno") { setTimeout(() => go("aluno"), 0); return "" }
-  const L = antigosL(); let h = `<button class="back" data-a="go" data-v="inicio">‹ Voltar</button><h1>📲 App antigo</h1><p class="sub">Estes alunos treinaram nos últimos 21 dias, mas ainda não abriram a versão nova do app. A versão antiga baixa os vídeos de novo a cada treino e é ela que gasta o tráfego do Supabase. Na versão antiga os vídeos deixam de aparecer, então avise para eles instalarem pelo endereço novo.</p>`;
+  const L = antigosL(); let h = `<button class="back" data-a="go" data-v="inicio">‹ Voltar</button><h1>📲 App antigo</h1><p class="sub">Estes alunos concluíram treino pela versão antiga do app (endereço velho) depois da atualização. A versão antiga baixa os vídeos de novo a cada treino e é ela que gasta o tráfego do Supabase. Na versão antiga os vídeos deixam de aparecer, então avise para eles instalarem pelo endereço novo.</p>`;
   if (!L.length) return h + `<p class="empty">Todo mundo já está na versão nova ✅</p>`;
   h += `<button class="btn" data-a="antav">🔔 Avisar todos pelo app (${L.length})</button><div class="card list" style="padding:2px 14px">${L.map(a => `<div class="xexr"><span class="xexb"><b>${esc(a.nome)}</b><small>${a.whatsapp ? esc(a.whatsapp) : "sem WhatsApp"}</small></span>${a.whatsapp ? `<a class="mini f" href="https://wa.me/${waNum(a.whatsapp)}?text=${encodeURIComponent(antMsg(a))}" target="_blank" rel="noopener">💬 Avisar</a>` : ""}</div>`).join("")}</div><button class="lnk" data-a="antok" style="display:block;margin:6px auto">Esconder o aviso do Início hoje</button><p class="sub" style="font-size:12.5px">Quando o aluno abrir o app novo, ele sai desta lista sozinho.</p>`;
   return h;
