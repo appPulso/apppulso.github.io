@@ -938,7 +938,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.11-16";
+const VERSAO = "2026.12.11-17";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -1225,7 +1225,7 @@ function avalDetalhe(x) {
 }
 const bioForm = () => `<details class="pd" style="margin-top:4px"><summary>Bioimpedância (opcional)</summary><div class="grid2"><div><label for="abm">Massa muscular (kg)</label><input id="abm" inputmode="decimal"></div><div><label for="abv">Gordura visceral</label><input id="abv" inputmode="decimal"></div><div><label for="aba">Água corporal (%)</label><input id="aba" inputmode="decimal"></div><div><label for="abt">Taxa metabólica (kcal)</label><input id="abt" inputmode="numeric"></div></div></details>`;
 const vexDe = aid => (D.vex || []).filter(x => x.aluno_id === aid).sort((a, b) => b.criado_em.localeCompare(a.criado_em));
-const vexUrl = p => SUPABASE_URL + "/storage/v1/object/public/videos/" + p;
+const vexUrl = p => r2Url(p);
 function vexItem(v, pro) { return `<div class="card vex"><div class="exh"><b>${esc(v.exercicio)}</b><small class="sub" style="margin:0">${br(v.criado_em.slice(0, 10)).slice(0, 5)}</small></div>${v.path ? `<video src="${esc(vexUrl(v.path))}#t=0.3" controls playsinline preload="metadata" muted></video>` : `<p class="sub" style="margin:6px 0">🗑 Vídeo apagado depois de 30 dias para liberar espaço.</p>`}${v.obs ? `<p class="sub" style="margin:6px 0 0">${esc(v.obs)}</p>` : ""}${v.resposta ? `<div class="vexr"><b>${pro ? "Sua resposta" : "Correção de " + esc(String((D.pers || {}).nome || "seu personal").split(" ")[0])}</b><p style="margin:2px 0 0">${esc(v.resposta)}</p></div>` : pro ? `<textarea id="vr_${v.id}" placeholder="Ex.: 0:06 joelho entrando na descida, empurre o chão para fora"></textarea><button class="mini f" data-a="vexresp" data-id="${v.id}" style="margin-top:6px">Enviar correção</button>` : `<p class="sub" style="margin:6px 0 0">⏳ Aguardando correção</p>`}</div>` }
 function vVideosA() { const a = D.aluno; if (!a) return vAluno(); const L = vexDe(a.id); L.filter(v => v.resposta && !v.visto).forEach(v => { v.visto = true; sb.from("videos_exec").update({ visto: true }).eq("id", v.id).then(() => { }) }); return `<button class="back" data-a="go" data-v="perfil">‹ Voltar</button><h1>Meus vídeos</h1><p class="sub">Grave uma série pelo treino (botão 🎥 no exercício) e receba a correção.</p>` + (L.length ? L.map(v => vexItem(v, 0)).join("") : `<p class="empty">Nenhum vídeo enviado ainda.</p>`) }
 // ---------- fase 3: produtos (treino de teste), esfriando, assistente, marca própria ----------
@@ -1418,7 +1418,19 @@ function mapaM(n, compacto) {
   return `<div class="mmap${compacto ? " mmc" : ""}">${svg}<div class="mleg"><span><i class="mp"></i><b>Principal:</b> ${m.p.map(i => MNOME[i]).join(", ")}</span>${m.s.length ? `<span><i class="ms"></i><b>Auxiliar:</b> ${m.s.map(i => MNOME[i]).join(", ")}</span>` : ""}</div></div>`;
 }
 const vurl = ex => { const u = vurl0(ex); return u && ytId(u) && gifId(ex) ? null : u };
-const vurl0 = ex => { let v = D.videos.find(x => x.exercicio === ex); if (!v && ex) { const r = refEx(ex); if (r !== ex) v = D.videos.find(x => x.exercicio === r) } return v ? (v.url || sb.storage.from("videos").getPublicUrl(v.path).data.publicUrl) : (ex && YTD[ex] ? "https://youtu.be/" + YTD[ex] : null) };
+const R2V = "https://pub-80142da8de4a442ab14bea91dcd63ec8.r2.dev/", r2Url = p => R2V + String(p || "").split("/").map(encodeURIComponent).join("/");
+const VS = {
+  async upload(path, blob, o) {
+    try {
+      if (blob.size > 15 * 1048576) return { error: "grande" };
+      const { data } = await sb.auth.getSession(), tk = data && data.session ? data.session.access_token : "";
+      const r = await fetch(SUPABASE_URL + "/functions/v1/r2?op=put", { method: "POST", headers: { authorization: "Bearer " + tk, apikey: SUPABASE_KEY, "content-type": (o && o.contentType) || blob.type || "video/mp4", "x-path": path }, body: blob });
+      const j = await r.json().catch(() => ({})); return r.ok && j.ok ? { data: { path }, error: null } : { error: j.error || r.status };
+    } catch (e) { return { error: e } }
+  },
+  remove(paths) { return sb.auth.getSession().then(({ data }) => fetch(SUPABASE_URL + "/functions/v1/r2?op=del", { method: "POST", headers: { authorization: "Bearer " + (data && data.session ? data.session.access_token : ""), apikey: SUPABASE_KEY, "content-type": "application/json" }, body: JSON.stringify({ paths: (paths || []).filter(Boolean) }) })).catch(() => { }) }
+};
+const vurl0 = ex => { let v = D.videos.find(x => x.exercicio === ex); if (!v && ex) { const r = refEx(ex); if (r !== ex) v = D.videos.find(x => x.exercicio === r) } return v ? (v.url || r2Url(v.path)) : (ex && YTD[ex] ? "https://youtu.be/" + YTD[ex] : null) };
 const ytBtn = (ex, cls) => `<button class="mini ${cls || ""}" style="flex:none" data-a="ytlink" data-n="${esc(ex)}">▶ YouTube</button>`;
 
 // ---------- imagens, avatar, gráfico ----------
@@ -2059,7 +2071,7 @@ function vSim() {
 
 // =================== orientação em áudio ===================
 const audioOn = () => !!((((S.role === "aluno" ? D.pers : D.me) || {}).auto || {}).audio || {}).on;
-const audUrl = a => a && a.p ? sb.storage.from("videos").getPublicUrl(a.p).data.publicUrl : null;
+const audUrl = a => a && a.p ? r2Url(a.p) : null;
 const audFmt = n => Math.floor(n / 60) + ":" + String(Math.round(n % 60)).padStart(2, "0");
 function audPlayer(a, rot) { const u = audUrl(a); if (!u) return ""; return `<div class="aupl"><span class="auic">🎙</span><div><small>${esc(rot)}${a.s ? " · " + audFmt(a.s) : ""}</small><audio controls preload="metadata" src="${esc(u)}" onerror="this.insertAdjacentHTML('afterend','<small style=&quot;color:var(--mute)&quot;>Este áudio não abriu. Grave de novo.</small>');this.remove()"></audio></div></div>` }
 function audFicha(a, alvo) { if (!audioOn()) return ""; return a && a.p ? `<div class="aupl"><span class="auic">🎙</span><div><small>Sua orientação em áudio${a.s ? " · " + audFmt(a.s) : ""}</small><audio controls preload="metadata" src="${esc(audUrl(a))}" onerror="this.insertAdjacentHTML('afterend','<small style=&quot;color:var(--mute)&quot;>Este áudio veio vazio. Apague e grave de novo.</small>');this.remove()"></audio></div><button class="x" data-a="audel" data-i="${alvo}" aria-label="Apagar áudio">🗑</button></div>` : `<button class="mini aubt" data-a="aurec" data-i="${alvo}">🎙 Gravar orientação em áudio</button>` }
@@ -2757,8 +2769,9 @@ async function compVideo(f, prog) {
 }
 // ---------- vídeos: baixa cada arquivo uma vez, guarda no celular e só carrega o que aparece na tela ----------
 // (o iPhone não passa os vídeos pelo service worker e baixava de novo a cada abertura)
-const VRX = /\/storage\/v1\/object\/public\/videos\//, vVoo = {}, vObj = new Map();
+const VRX = /\/storage\/v1\/object\/public\/videos\/|\.r2\.dev\//, vVoo = {}, vObj = new Map();
 function vBlob(u) {
+  if (/\.r2\.dev\//.test(u)) return Promise.resolve(u);
   if (vObj.has(u)) { const o = vObj.get(u); vObj.delete(u); vObj.set(u, o); return Promise.resolve(o) }
   if (vVoo[u]) return vVoo[u];
   return vVoo[u] = (async () => {
@@ -2783,16 +2796,16 @@ function vPesados() { return S.role === "pro" && D.me ? (D.videos || []).filter(
 async function votimRun() {
   const L = vPesados(); if (!L.length) return; let ok = 0, mb0 = 0, mb1 = 0; S.votFalhou = S.votFalhou || [];
   for (let i = 0; i < L.length; i++) {
-    const v = L[i], url = sb.storage.from("videos").getPublicUrl(v.path).data.publicUrl;
+    const v = L[i], url = r2Url(v.path);
     vidMsg(`<p style="font-size:38px;margin:0">🗜️</p><b>Compactando ${i + 1} de ${L.length}</b><p class="sub" style="margin:4px 0 0">${esc(v.exercicio)}</p><div class="bar" style="margin:14px 0 8px"><i id="vcp" style="width:0%"></i></div><p class="sub" style="margin:0">Mantenha esta tela aberta.</p>`);
     try {
       const n = await fetch(url, { mode: "cors", credentials: "omit" }); if (!n.ok) throw 0; const f = await n.blob();
       const r = await compVideo(new File([f], "v.mov", { type: f.type || "video/quicktime" }), x => { const b = $("#vcp"); if (b) b.style.width = x + "%" });
       if (!r || r.blob.size < 50 * 1024 || r.blob.size > f.size * .8) { S.votFalhou.push(v.path); continue }
       const path = `${D.me.id}/${v.exercicio.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now()}.${r.ext}`;
-      const up = await sb.storage.from("videos").upload(path, r.blob, { contentType: r.ct, cacheControl: "31536000" }); if (up.error) { S.votFalhou.push(v.path); continue }
-      const u2 = await sb.from("videos").update({ path, url: null }).eq("personal_id", D.me.id).eq("exercicio", v.exercicio); if (u2.error) { sb.storage.from("videos").remove([path]); S.votFalhou.push(v.path); continue }
-      sb.storage.from("videos").remove([v.path]); mb0 += f.size; mb1 += r.blob.size; v.path = path; ok++;
+      const up = await VS.upload(path, r.blob, { contentType: r.ct, cacheControl: "31536000" }); if (up.error) { S.votFalhou.push(v.path); continue }
+      const u2 = await sb.from("videos").update({ path, url: null }).eq("personal_id", D.me.id).eq("exercicio", v.exercicio); if (u2.error) { VS.remove([path]); S.votFalhou.push(v.path); continue }
+      VS.remove([v.path]); mb0 += f.size; mb1 += r.blob.size; v.path = path; ok++;
     } catch (e) { S.votFalhou.push(v.path) }
   }
   vidFim(); toast(ok ? `✓ ${ok} vídeo${ok > 1 ? "s" : ""} compactado${ok > 1 ? "s" : ""}: ${(mb0 / 1048576).toFixed(0)} MB → ${(mb1 / 1048576).toFixed(0)} MB` : "Este aparelho não conseguiu compactar. Tente pelo computador (Chrome)."); keep();
@@ -5980,7 +5993,7 @@ function warmImgs() {
     const U = new Set(); D.treinos.forEach(t => (t.exercicios || []).forEach(e => { const g = gifId(e.n); if (g) { U.add(GIFB + g + "/0.jpg"); U.add(GIFB + g + "/1.jpg") } }));
     caches.open("tk-img").then(c => [...U].forEach(u => c.match(u).then(h => h || fetch(u, { mode: "no-cors" }).then(r => c.put(u, r)).catch(() => {}))));
     // vídeos próprios do personal: deixa guardados no celular para não baixar de novo a cada treino
-    const V = new Set(); D.treinos.forEach(t => (t.exercicios || []).forEach(e => { const u = vurl(e.n); if (u && !ytId(u)) V.add(u.split("#")[0]) }));
+    const V = new Set(); D.treinos.forEach(t => (t.exercicios || []).forEach(e => { const u = vurl(e.n); if (u && !ytId(u) && !/\.r2\.dev\//.test(u)) V.add(u.split("#")[0]) }));
     if (V.size && (navigator.connection ? !navigator.connection.saveData : true)) caches.open("tk-vid").then(c => [...V].forEach(u => c.match(u).then(h => h || fetch(u, { mode: "cors", credentials: "omit" }).then(r => { if (r.ok) c.put(u, r) }).catch(() => {}))));
   } catch (e) { }
 }
@@ -6469,7 +6482,7 @@ async function A(act, t) {
     case "austop": { const r = S.rec; if (r && r.mr && r.mr.state === "recording") r.mr.stop(); return }
     case "aux": { const r = S.rec; if (r) { r.cancel = true; clearInterval(r.iv); if (r.mr && r.mr.state === "recording") r.mr.stop(); if (r.url) URL.revokeObjectURL(r.url) } S.rec = null; return keep() }
     case "ausave": { const r = S.rec, t = D.treinos.find(x => x.id === S.ft); if (!r || !r.blob || !t || r.env) return; if (!r.blob.size) return toast("A gravação veio vazia. Grave de novo."); r.env = true; keep(); const todos = !!($("#autodos") || {}).checked;
-      try { const ext = /mp4/.test(r.blob.type) ? "m4a" : "webm", path = `${D.me.id}/audio/${Date.now()}.${ext}`; const up = await sb.storage.from("videos").upload(path, r.blob, { contentType: r.blob.type || "audio/webm", cacheControl: "31536000" }); if (up.error) throw up.error;
+      try { const ext = /mp4/.test(r.blob.type) ? "m4a" : "webm", path = `${D.me.id}/audio/${Date.now()}.${ext}`; const up = await VS.upload(path, r.blob, { contentType: r.blob.type || "audio/webm", cacheControl: "31536000" }); if (up.error) throw up.error;
         const a = { p: path, s: Math.round(r.sec || 0) };
         if (r.i === "t") { t.audio = a; const x = await sb.from("treinos").update({ audio: a }).eq("id", t.id); if (x.error) throw x.error }
         else { const e = t.exercicios[+r.i]; e.au = a; fSave(true); if (todos) { let n = 0; for (const z of D.treinos) { if (z.id === t.id) continue; let m = false; (z.exercicios || []).forEach(x => { if (x.n === e.n && !(x.au && x.au.p)) { x.au = a; m = true; n++ } }); if (m) await sb.from("treinos").update({ exercicios: z.exercicios }).eq("id", z.id) } if (n) toast(`🎙 Áudio também em ${n} treino${n > 1 ? "s" : ""} de outros alunos`) } }
@@ -6918,9 +6931,9 @@ async function A(act, t) {
     case "ytsave": {
       const u = val("ytu"); if (!u) return toast("Cole o link do vídeo."); if (!ytId(u)) return toast("Esse não parece um link do YouTube.");
       const old = D.videos.find(v => v.exercicio === d.n); await run(sb.from("videos").upsert({ personal_id: D.me.id, exercicio: d.n, path: null, url: u }, { onConflict: "personal_id,exercicio" }));
-      if (old && old.path) sb.storage.from("videos").remove([old.path]); $("#vid").classList.remove("on"); $("#vbody").innerHTML = ""; await loadPro(); toast("Vídeo do YouTube anexado"); return keep();
+      if (old && old.path) VS.remove([old.path]); $("#vid").classList.remove("on"); $("#vbody").innerHTML = ""; await loadPro(); toast("Vídeo do YouTube anexado"); return keep();
     }
-    case "rmvideo": { if (!confirm("Remover o vídeo de " + d.n + "?")) return; const old = D.videos.find(v => v.exercicio === d.n); if (!old) return; await run(sb.from("videos").delete().eq("id", old.id)); if (old.path) sb.storage.from("videos").remove([old.path]); await loadPro(); return keep() }
+    case "rmvideo": { if (!confirm("Remover o vídeo de " + d.n + "?")) return; const old = D.videos.find(v => v.exercicio === d.n); if (!old) return; await run(sb.from("videos").delete().eq("id", old.id)); if (old.path) VS.remove([old.path]); await loadPro(); return keep() }
     case "ff": S.ff = d.f; S.fmax = 12; return keep();
     case "fmais": S.fmax = (S.fmax || 12) + 12; return keep();
     case "lerfb": { const e = D.exec.find(x => x.id === d.id); if (e) e.lido = true; keep(); toast("✓ Lido · foi para a aba Lidos"); await run(sb.from("execucoes").update({ lido: true }).eq("id", d.id)); return }
@@ -7113,8 +7126,8 @@ document.addEventListener("change", async ev => {
   if (t.id === "grp") fillEx();
   if (t.dataset.upx !== undefined) {
     const f = t.files[0]; if (!f || !D.aluno) return; const ex = t.dataset.upx; vidMsg(`<p style="font-size:38px;margin:0">🎬</p><b>Preparando o vídeo…</b><div class="bar" style="margin:14px 0 8px"><i id="vcp" style="width:0%"></i></div><p class="sub" style="margin:0">Mantenha esta tela aberta.</p>`);
-    let blob = null; try { blob = await compVideo(f, n => { const b = $("#vcp"); if (b) b.style.width = n + "%" }) } catch (_) { } blob = blob || f; if (blob.size > 45 * 1048576) { vidFim(); return toast("Vídeo muito grande. Grave só uma série (até 1 minuto).") }
-    const uid = D.aluno.user_id, path = `${uid}/exec/${Date.now()}.${/webm/.test(blob.type) ? "webm" : "mp4"}`, up = await sb.storage.from("videos").upload(path, blob, { contentType: blob.type || "video/mp4", cacheControl: "31536000" }); if (up.error) { vidFim(); return toast("Não foi possível enviar o vídeo.") }
+    let blob = null; try { blob = await compVideo(f, n => { const b = $("#vcp"); if (b) b.style.width = n + "%" }) } catch (_) { } blob = blob || f; if (blob.size > 15 * 1048576) { vidFim(); return toast("Vídeo muito grande (máx. 15 MB). Grave só uma série, até 1 minuto.") }
+    const uid = D.aluno.user_id, path = `${uid}/exec/${Date.now()}.${/webm/.test(blob.type) ? "webm" : "mp4"}`, up = await VS.upload(path, blob, { contentType: blob.type || "video/mp4", cacheControl: "31536000" }); if (up.error) { vidFim(); return toast("Não foi possível enviar o vídeo.") }
     const r = await sb.from("videos_exec").insert({ aluno_id: D.aluno.id, exercicio: ex, path }).select().single(); vidFim(); if (r.error) return fail(r.error); D.vex = (D.vex || []).concat(r.data); toast("✓ Vídeo enviado! Você recebe a correção no app."); t.value = ""; return
   }
   if (t.dataset.upf !== undefined) {
@@ -7134,13 +7147,13 @@ document.addEventListener("change", async ev => {
     let r = null; try { r = await compVideo(f, n => { const b = $("#vcp"); if (b) b.style.width = n + "%" }) } catch (e) { console.error(e) }
     let blob = f, ext = (f.name.split(".").pop() || "mp4").toLowerCase(), ct = /quicktime|mov/i.test(f.type + f.name) ? "video/mp4" : (f.type || "video/mp4");
     if (r && r.blob.size > 50 * 1024 && r.blob.size < f.size) { blob = r.blob; ext = r.ext; ct = r.ct }
-    if (blob.size > 45 * 1024 * 1024) { vidFim(); return toast("Não consegui compactar e o vídeo passa de 45 MB. Grave um vídeo mais curto.") }
+    if (blob.size > 15 * 1024 * 1024) { vidFim(); return toast("Mesmo compactado, o vídeo passa de 15 MB. Grave um vídeo mais curto (até 1 minuto).") }
     vidMsg(`<p style="font-size:38px;margin:0">⬆️</p><b>Enviando…</b><p class="sub" style="margin:8px 0 0">${(f.size / 1048576).toFixed(1)} MB${blob !== f ? ` → <b style="color:var(--ink)">${(blob.size / 1048576).toFixed(1)} MB</b> (${Math.round((1 - blob.size / f.size) * 100)}% menor)` : ""}</p>`);
     const path = `${base}.${ext}`;
-    const up = await sb.storage.from("videos").upload(path, blob, { contentType: ct, cacheControl: "31536000" }); vidFim(); if (up.error) return toast("Não foi possível enviar o vídeo."); if (up.error) return toast("Não foi possível enviar o vídeo.");
+    const up = await VS.upload(path, blob, { contentType: ct, cacheControl: "31536000" }); vidFim(); if (up.error) return toast("Não foi possível enviar o vídeo."); if (up.error) return toast("Não foi possível enviar o vídeo.");
     const old = D.videos.find(v => v.exercicio === ex);
     await run(sb.from("videos").upsert({ personal_id: D.me.id, exercicio: ex, path, url: null }, { onConflict: "personal_id,exercicio" }));
-    if (old && old.path) sb.storage.from("videos").remove([old.path]);
+    if (old && old.path) VS.remove([old.path]);
     await loadPro(); toast("Vídeo anexado ✓ Toque em ▶ Ver para conferir"); render();
   }
 });
