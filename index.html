@@ -649,7 +649,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.10-08";
+const VERSAO = "2026.12.10-09";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -1009,7 +1009,7 @@ const NOVIDADES = [
   { id: 82, d: "2026-12-10", p: "pro", t: "📊 Análise de bloco", x: "Na ficha do aluno, em Mais, veja planejado x realizado do bloco e uma proposta do próximo, com justificativa. Você aceita, edita ou recusa cada mudança." },
   { id: 81, d: "2026-12-10", p: "pro", t: "📚 Treinos prontos", x: "Em Modelos tem treinos prontos do Pulso: glúteos, peito, dorsal, emagrecimento, hipertrofia e condicionamento. Aplique direto no aluno." },
   { id: 80, d: "2026-12-10", p: "pro", t: "⚕️ Alerta por patologia", x: "Na montagem da ficha, marque a condição do aluno (ex.: condromalácia, hérnia lombar) e cada exercício ganha um selo de evitar, cuidado ou indicado." },
-  { id: 79, d: "2026-12-10", p: "pro", t: "🎁 Teste grátis de 3 dias", x: "Em Início → Teste grátis tem um link para o interessado testar o app por 3 dias com treinos prontos. Você vê quem está quente e fecha pelo WhatsApp." },
+  { id: 79, d: "2026-12-10", p: "pro", t: "🎁 Teste grátis de 3 dias", x: "Em Início → Convidar aluno → Teste grátis tem um link para o interessado testar o app por 3 dias com treinos prontos. Você vê quem está quente e fecha pelo WhatsApp." },
   { id: 78, d: "2026-12-10", p: "todos", t: "🖼️ Ficha em imagem e cobrança mais fácil", x: "A ficha pode ser salva como imagem com a logo. Com o plano vencido, a tela já mostra Pix, cartão e WhatsApp." },
   { id: 77, d: "2026-12-10", p: "todos", t: "🏆 Desafios em grupo", x: "Desafios com ranking ao vivo, mural do grupo, equipes e missões da semana. Cada desafio tem a própria moeda (🔥 Chamas) que você ganha treinando, fazendo cardio, batendo recorde e mais. No fim, as Chamas viram pontos e os primeiros ganham prêmios." },
   { id: 76, d: "2026-12-09", p: "aluno", t: "✨ Treino inteligente", x: "Na tela do treino, escolha Clássico (como sempre) ou Inteligente: um exercício por vez com o vídeo grande, sugestão de carga e repetições pelo seu histórico e a opção de marcar cada série como leve, ideal ou difícil. Sentiu dor? Toque em Senti dor e seu personal é avisado." },
@@ -3562,7 +3562,7 @@ function vInicio() {
   const qi = q => `<button class="mqi" data-a="go" data-v="${q[3]}"><i>${q[0]}${q[2] ? `<em>${q[2]}</em>` : ""}</i>${q[1]}</button>`;
   h += `<div class="mq">${Q.slice(0, 3).map(qi).join("")}<button class="mqi" data-a="qmore"><i>⋯${nb ? `<em>${nb}</em>` : ""}</i>Mais</button></div>`;
   if (S.qmore) h += `<div class="sheetbg" data-a="qmorex"><div class="sheet" data-a="noop" role="dialog" aria-modal="true" aria-label="Mais opções"><div class="exh" style="margin-bottom:8px"><b style="font-size:18px">Mais opções</b><button class="x" data-a="qmorex" aria-label="Fechar">×</button></div><div class="mq" style="border:0;row-gap:16px">${resto.map(qi).join("")}</div></div></div>`;
-  h += `<div class="msec"><b>Seus alunos</b></div><div class="mtiles"><button data-a="go" data-v="novo"><span>👤+</span>Adicionar alunos</button><button data-a="go" data-v="convidar"><span>🔗</span>Convidar aluno</button><button data-a="go" data-v="testes"><span>🎁</span>Teste grátis</button></div>`;
+  h += `<div class="msec"><b>Seus alunos</b></div><div class="mtiles"><button data-a="go" data-v="novo"><span>👤+</span>Adicionar alunos</button><button data-a="go" data-v="convidar"><span>🔗</span>Convidar aluno</button></div>`;
   h += `<button class="mrow" data-a="go" data-v="alunos"><span>👥</span><span><b>Alunos</b><small><i class="mpl ok">Ativos: ${A}</i><i class="mpl wn">Inativos: ${I}</i></small></span><em>›</em></button>`;
   h += `<button class="mrow" data-a="go" data-v="retencao"><span>📈</span><span><b>Retenção</b><small>${D.alunos.length ? Math.round(A / D.alunos.length * 100) : 0}% de engajamento</small></span><em>›</em></button>`;
   h += xHomeP() + dzHomeP() + evoSemana();
@@ -4235,20 +4235,20 @@ AX.tscriar = async () => {
   const { error } = await sb.auth.signInWithPassword({ email: em, password: pw }); if (error) { S.role = "aluno"; S.auth = "login"; S.lastEm = em; toast("Conta criada! Entre com seu e-mail e senha."); return go("auth") }
   LS.s("tk_last", JSON.stringify({ role: "aluno", email: em })); toast("Pronto! Seus 3 dias começaram 💪"); return entrarSeguro();
 };
-VX.testes = () => {
-  if (S.role === "aluno") { setTimeout(() => go("aluno"), 0); return "" }
-  if (D.cvp === undefined) { D.cvp = null; cvpCarrega() }
+VX.testes = () => { S.cvTab = "teste"; setTimeout(() => go("convidar"), 0); return "" };
+function testesBody() {
   const c = D.cvp, L = D.alunos.filter(a => a.teste_ate).sort((a, b) => String(b.teste_ate).localeCompare(a.teste_ate)), conv = a => a.vencimento && a.vencimento > a.teste_ate, nT = a => new Set(D.exec.filter(e => e.aluno_id === a.id).map(e => e.data)).size;
   const st = a => conv(a) ? ["virou aluno", "ok"] : a.teste_quer ? ["quer fechar", "ok"] : dias(a.teste_ate) < 0 ? (nT(a) ? ["acabou", "wn"] : ["frio", "bd"]) : nT(a) ? ["quente", "ok"] : ["morno", "wn"];
-  let h = `<button class="back" data-a="go" data-v="inicio">‹ Voltar</button><h1>Teste grátis</h1><p class="sub">O interessado testa o app por 3 dias com treinos prontos. Você acompanha e fecha pelo WhatsApp.</p>`;
+  let h = `<p class="sub">O interessado testa o app por 3 dias com treinos prontos. Você acompanha e fecha pelo WhatsApp.</p>`;
   h += `<div class="xk3"><div><b>${L.length}</b><small>começaram</small></div><div><b>${L.filter(a => nT(a)).length}</b><small>treinaram</small></div><div><b>${L.filter(conv).length}</b><small>viraram alunos</small></div></div>`;
   if (c === null) h += `<p class="empty">Carregando seu link…</p>`; else if (!c) h += `<p class="empty">Não consegui carregar seu link agora.</p>`;
-  else { const link = location.origin + location.pathname + "?teste=" + c.codigo, txt = `Teste meu app de treinos por 3 dias, grátis: ${link}`; h += `<div class="card"><b>🔗 Seu link de teste</b><div class="cvlink" style="margin-top:8px">${esc(link)}</div>${c.ativo ? `<a class="btn" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">💬 Enviar pelo WhatsApp</a><button class="btn alt" data-a="tscop">Copiar link</button>` : `<p class="sub">Seu link de convite está pausado. Ative em Convidar aluno.</p>`}</div>` }
+  else { const link = SITE + "?teste=" + c.codigo, txt = `Teste meu app de treinos por 3 dias, grátis: ${link}`; h += `<div class="card"><b>🔗 Seu link de teste</b><div class="cvlink" style="margin-top:8px">${esc(link)}</div>${c.ativo ? `<a class="btn" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">💬 Enviar pelo WhatsApp</a><button class="btn alt" data-a="tscop">Copiar link</button>` : `<p class="sub">O link está desativado. Ative na aba Convite.</p>`}</div>` }
   h += `<h2>Quem está testando</h2>`; if (!L.length) h += `<p class="empty">Ninguém ainda. Mande o link na bio do Instagram ou no WhatsApp.</p>`;
   else h += `<div class="card list" style="padding:2px 14px">${L.map(a => { const [t, cl] = st(a), n = dias(a.teste_ate), o = TESTE_OBJ[a.teste_obj] || ["🎁", "Teste"]; return `<div class="xexr"><button class="xexb" data-a="aluno" data-id="${a.id}"><b>${esc(a.nome)}</b><small>${o[0]} ${o[1]} · ${conv(a) ? "assinou" : n >= 0 ? (n === 0 ? "último dia" : n === 1 ? "falta 1 dia" : `faltam ${n} dias`) : "acabou em " + br(a.teste_ate)} · ${nT(a)} treino${nT(a) === 1 ? "" : "s"}</small></button><span class="tag ${cl}">${t}</span>${a.whatsapp ? `<a class="mini f" href="https://wa.me/${waNum(a.whatsapp)}?text=${encodeURIComponent(`Oi ${pn1(a.nome)}! Aqui é ${pn1(D.me.nome)}. Como está sendo o teste do app?`)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(pn1(a.nome))}">💬</a>` : ""}</div>` }).join("")}</div><p class="sub" style="font-size:12.5px">Para virar aluno, abra o aluno e renove o plano (vencimento depois do fim do teste). O acesso continua na hora.</p>`;
   return h;
-};
-AX.tscop = async () => { const c = D.cvp; if (!c) return; try { await navigator.clipboard.writeText(location.origin + location.pathname + "?teste=" + c.codigo); toast("Link copiado ✅") } catch (e) { toast("Não consegui copiar.") } };
+}
+AX.cvtab = d => { S.cvTab = d.v || ""; return S.view === "convidar" ? keep() : go("convidar") };
+AX.tscop = async () => { const c = D.cvp; if (!c) return; try { await navigator.clipboard.writeText(SITE + "?teste=" + c.codigo); toast("Link copiado ✅") } catch (e) { toast("Não consegui copiar.") } };
 
 // ---------- LEITOR DE CÓDIGO DE BARRAS ----------
 const SC = { on: false };
@@ -4536,7 +4536,7 @@ document.addEventListener("change", async ev => { const t = ev.target; if (!t ||
 
 // ---------- cartões do Início ----------
 function xHomeA() { const a = D.aluno; if (!a) return ""; let h = testeBar(a) + fzHome() + duHome() + wrHome(a); h += tolSheet(a); return h }
-function xHomeP() { let h = ""; const n = (D.alunos || []).filter(a => a.teste_ate && !(a.vencimento && a.vencimento > a.teste_ate) && (dias(a.teste_ate) >= -1 || a.teste_quer)).length; if (n) h += `<button class="mrow" data-a="go" data-v="testes"><span>🎁</span><span><b>Teste grátis (${n})</b><small>Quem está testando o app agora</small></span><em>›</em></button>`; return h }
+function xHomeP() { let h = ""; const n = (D.alunos || []).filter(a => a.teste_ate && !(a.vencimento && a.vencimento > a.teste_ate) && (dias(a.teste_ate) >= -1 || a.teste_quer)).length; if (n) h += `<button class="mrow" data-a="cvtab" data-v="teste" data-go="1"><span>🎁</span><span><b>Teste grátis (${n})</b><small>Quem está testando o app agora</small></span><em>›</em></button>`; return h }
 
 function vCeleb() {
   const c = S.celeb; if (!c) return vAluno();
@@ -4987,7 +4987,9 @@ async function cvpCarrega() {
 function vConvidar() {
   if (S.role !== "pro") { setTimeout(() => go(S.role === "aluno" ? "aluno" : "inicio"), 0); return "" }
   if (D.cvp === undefined) { D.cvp = null; cvpCarrega() }
-  const c = D.cvp; let h = `<button class="back" data-a="go" data-v="inicio">‹ Voltar</button><h1>Convidar aluno</h1><p class="sub">Mande este link. O aluno preenche nome, e-mail, WhatsApp e senha, e a conta já fica ligada a você. Ele entra direto no app, sem outro login.</p>`;
+  const c = D.cvp, tb = S.cvTab === "teste"; let h = `<button class="back" data-a="go" data-v="inicio">‹ Voltar</button><h1>Convidar aluno</h1><div class="htabs" style="margin:10px 0 12px"><button data-a="cvtab" data-v="" aria-pressed="${!tb}">🔗 Convite</button><button data-a="cvtab" data-v="teste" aria-pressed="${tb}">🎁 Teste grátis</button></div>`;
+  if (tb) { if (c === null) return h + `<p class="empty">Carregando…</p>`; return h + testesBody() }
+  h += `<p class="sub">Mande este link. O aluno preenche nome, e-mail, WhatsApp e senha, e a conta já fica ligada a você. Ele entra direto no app, sem outro login.</p>`;
   if (c === null) return h + `<p class="empty">Carregando…</p>`;
   if (!c) return h + `<div class="card"><p class="sub" style="margin:0 0 8px">Não consegui abrir seu link agora.</p><button class="btn" data-a="cvpre">Tentar de novo</button></div>`;
   const link = SITE + "?convite=" + c.codigo, txt = `Oi! Crie sua conta no meu app de treinos por este link: ${link}`;
