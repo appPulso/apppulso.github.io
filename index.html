@@ -897,7 +897,7 @@ html[data-dsg="hud"] .lnum button:first-child b{color:#fff;text-shadow:none}.lse
 .fmcam{height:min(62vh,500px);border-radius:24px;background:#111;position:relative;overflow:hidden;border:1px solid var(--line)}.fmcam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}.fmg{position:absolute;inset:0;margin:auto;height:88%;pointer-events:none}.fmcam .tp{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;font-size:12.5px;color:#fff}.fmcam .tp span{background:rgba(0,0,0,.5);padding:5px 10px;border-radius:99px}.fmcam .sh{all:unset;cursor:pointer;position:absolute;bottom:18px;left:50%;transform:translateX(-50%);width:70px;height:70px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.3)}.fmerr{position:absolute;left:16px;right:16px;bottom:20px;background:rgba(0,0,0,.65);color:#fff;border-radius:16px;padding:14px;text-align:center;font-size:14px}
 .adsl{position:relative;border-radius:18px;overflow:hidden;aspect-ratio:3/4;background:var(--sf)}.adsl .a,.adsl .b{position:absolute;inset:0}.adsl img{width:100%;height:100%;object-fit:cover;display:block}.adsl em,.rtf em,.fmrow em{position:absolute;bottom:8px;left:8px;font-style:normal;font-size:12px;background:rgba(0,0,0,.55);color:#fff;padding:3px 9px;border-radius:99px}.adsl em.r{left:auto;right:8px}.adsl .ln{position:absolute;top:0;bottom:0;width:3px;background:#fff;transform:translateX(-1px)}
 .rtf{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px}.rtf div,.fmrow div{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:var(--line)}.rtf img,.fmrow img{width:100%;height:100%;object-fit:cover}.fmrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}.fmrow .v{opacity:.5}
-</style>
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px!important}html.kbd nav#nv,html.kbd #fabs,html.kbd .awa,html.kbd .aifab{display:none!important}.cqib{color:#e7b84a!important}.cqib b{position:absolute;top:0;right:-2px;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:99px;background:#e7b84a;color:#1a1200;font-size:10.5px;font-weight:800;display:grid;place-items:center;line-height:1}.cqib b:empty{display:none}.cqib.novo::after{content:"";position:absolute;top:2px;right:0;width:11px;height:11px;border-radius:50%;background:#f5b400;box-shadow:0 0 0 0 #f5b400aa;animation:cqp 1.6s ease-out infinite}@keyframes cqp{0%{box-shadow:0 0 0 0 #f5b400aa}100%{box-shadow:0 0 0 10px #f5b40000}}@media (prefers-reduced-motion:reduce){.cqib.novo::after{animation:none}}.lhd{gap:8px}.lhd>span b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lhd .aib{padding:5px}</style>
 </head>
 <body>
 <header id="hd"><b>PULSO</b></header>
@@ -938,7 +938,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.11-13";
+const VERSAO = "2026.12.11-15";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -3110,6 +3110,50 @@ function vPersonalizar() {
   h += `<h2>Início do aluno</h2><div class="card list" style="padding:2px 16px">${B.map(([k, t, d]) => `<label class="tg"><span><b>${t}</b><small>${d}</small></span><input type="checkbox" data-estbk="${k}" ${e.bk[k] ? "checked" : ""}></label>`).join("")}</div>`;
   return h + `<button class="btn alt" data-a="estreset">Voltar ao padrão</button>`;
 }
+// ---------- atualização sem piscar: troca só o que mudou na tela ----------
+let ACAO = 0; // > 0 enquanto uma ação do usuário está rodando: os campos voltam ao valor da tela (como antes)
+const MORPH_TROCA = new Set(["VIDEO", "IFRAME", "CANVAS", "svg"]);
+function morphMesmo(a, b) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) return false; if (a.nodeType !== 1) return true;
+  const k = x => x.id || x.getAttribute("data-k") || ""; if (k(a) !== k(b)) return false;
+  const da = a.getAttribute("data-id"), db = b.getAttribute("data-id"); if (da && db && da !== db) return false;
+  return true;
+}
+function morphAttrs(o, n) {
+  const na = n.attributes, oa = o.attributes;
+  for (let i = oa.length - 1; i >= 0; i--) { const nm = oa[i].name; if (!n.hasAttribute(nm)) { if (nm === "open" && o.tagName === "DETAILS") continue; o.removeAttribute(nm) } }
+  for (let i = 0; i < na.length; i++) { const { name, value } = na[i]; if (o.getAttribute(name) !== value) o.setAttribute(name, value) }
+}
+function morphNo(o, n) {
+  if (o.nodeType === 3 || o.nodeType === 8) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return o }
+  if (MORPH_TROCA.has(o.nodeName)) { if (o.outerHTML !== n.outerHTML) { o.replaceWith(n); return n } return o }
+  const tag = o.tagName, ativo = o === document.activeElement;
+  if (tag === "INPUT") {
+    const ov = o.getAttribute("value"), nv = n.getAttribute("value"), oc = o.hasAttribute("checked"), nc = n.hasAttribute("checked"); morphAttrs(o, n);
+    if (/checkbox|radio/.test(o.type)) { if (oc !== nc || (ACAO && o.checked !== nc)) o.checked = nc } else if (o.type !== "file" && (ov !== nv || ACAO) && (!ativo || ACAO) && o.value !== (nv == null ? "" : nv)) o.value = nv == null ? "" : nv;
+    return o;
+  }
+  if (tag === "TEXTAREA") { const ov = o.defaultValue, nv = n.value; morphAttrs(o, n); if (ov !== nv) o.defaultValue = nv; if (((ov !== nv && !ativo) || ACAO) && o.value !== nv) o.value = nv; return o }
+  morphAttrs(o, n);
+  if (tag === "SELECT") { const ol = o.innerHTML, nl = n.innerHTML; if (ol !== nl) { const v = o.value; o.innerHTML = nl; const sel = [...n.options].findIndex(x => x.hasAttribute("selected")); if (sel >= 0) o.selectedIndex = sel; else o.value = v } return o }
+  morphFilhos(o, n); return o;
+}
+function morphFilhos(op, np) {
+  const nn = [...np.childNodes]; let oc = op.firstChild;
+  for (const n of nn) {
+    if (oc && morphMesmo(oc, n)) { const prox = oc.nextSibling; morphNo(oc, n); oc = prox; continue }
+    // procura mais à frente um nó com a mesma chave (listas que mudaram de ordem)
+    let achou = null; if (n.nodeType === 1 && (n.id || n.getAttribute("data-id") || n.getAttribute("data-k"))) { for (let x = oc && oc.nextSibling; x; x = x.nextSibling) if (morphMesmo(x, n)) { achou = x; break } }
+    if (achou) { op.insertBefore(achou, oc); morphNo(achou, n) } else op.insertBefore(n, oc);
+  }
+  while (oc) { const prox = oc.nextSibling; oc.remove(); oc = prox }
+}
+function morphApp(el, html) { const t = document.createElement("template"); t.innerHTML = html; morphFilhos(el, t.content) }
+// teclado aberto: some a barra de baixo e os botões flutuantes, para nada pular por cima do campo
+document.addEventListener("focusin", e => { const t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !/checkbox|radio|range|color|file|button|submit/.test(t.type || "")) document.documentElement.classList.add("kbd") });
+document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) document.documentElement.classList.remove("kbd") }, 120));
+
+{ const A0 = A; A = async function (act, t) { ACAO++; try { return await A0(act, t) } finally { setTimeout(() => { ACAO = Math.max(0, ACAO - 1) }, 30) } } }
 function focoGet() {
   const a = document.activeElement; if (!a || !app.contains(a) || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || /checkbox|radio|file/.test(a.type)) return null;
   let sel = a.id ? "#" + CSS.escape(a.id) : ""; if (!sel) { const at = [...a.attributes].filter(x => /^(name|data-[a-z0-9-]+)$/.test(x.name)).map(x => `[${x.name}="${CSS.escape(x.value)}"]`).join(""); if (!at) return null; sel = a.tagName.toLowerCase() + at }
@@ -3152,7 +3196,9 @@ function render() {
   if (S.role === "aluno" && D.pers && D.pers.whatsapp && !bare && !blq && !["treino", "fbk", "chat"].includes(S.view)) html += `<a class="awa" target="_blank" rel="noopener" href="https://wa.me/${waNum(D.pers.whatsapp || "")}" aria-label="Falar com ${esc(String(D.pers.nome || "seu personal").split(" ")[0])} no WhatsApp">${WAFAB}</a>`;
   if (S.role === "pro" && !bare && !["assist", "treino", "fbk", "pendente"].includes(S.view) && !S.pv) { const al = ["detalhe", "rotina"].includes(S.view) && alunoById(S.sel), w = al && String(al.whatsapp || "").replace(/\D/g, ""); html += `<a class="awa up" target="_blank" rel="noopener" href="${w ? "https://wa.me/" + waNum(al.whatsapp) : "https://api.whatsapp.com/send"}" aria-label="${w ? "Chamar " + esc(al.nome.split(" ")[0]) + " no WhatsApp" : "Abrir o WhatsApp"}">${WAFAB}</a>` }
   if (S.role === "pro" && !bare && !["assist", "treino", "fbk", "pendente"].includes(S.view) && !S.pv) html += `<button class="aifab" data-a="aifab" aria-label="Assistente com IA"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 2.5l1.9 5.6 5.6 1.9-5.6 1.9L11 17.5l-1.9-5.6L3.5 10l5.6-1.9z"/><path d="M18.5 14l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg></button>`;
-  document.documentElement.classList.toggle("vid", !S.role || S.view === "auth" || S.view === "inicio" || S.view === "aluno"); if (S._soft) { const k = S._soft; S._soft = null; if (softSwap(app, html, k)) { try { setTimeout(stThumbs, 0) } catch (e) { } return } } const fo = focoGet(); app.innerHTML = html; { let fb = document.getElementById("fabs"); if (!fb) { fb = document.createElement("div"); fb.id = "fabs"; document.body.appendChild(fb) } fb.innerHTML = ""; app.querySelectorAll(":scope > .awa, :scope > .aifab").forEach(e => fb.appendChild(e)) } focoSet(fo); try { setTimeout(stThumbs, 0); if (S.view === "aluno") setTimeout(anivCheck, 700) } catch (e) { } if (render._v === S.view) app.classList.remove("vcas"); if (render._v !== S.view) { render._v = S.view; const k = S.navHint === "back" ? "vback" : S.navHint === "tab" ? "vtab" : "vin"; S.navHint = null; app.classList.remove("vin", "vback", "vtab", "vcas"); void app.offsetWidth; app.classList.add(k, "vcas"); clearTimeout(render._ct); render._ct = setTimeout(() => app.classList.remove("vcas"), 700) } if (S.role) novAviso(); window.scrollTo(0, S.view === "chat" ? 1e6 : 0);
+  document.documentElement.classList.toggle("vid", !S.role || S.view === "auth" || S.view === "inicio" || S.view === "aluno"); if (S._soft) { const k = S._soft; S._soft = null; if (softSwap(app, html, k)) { try { setTimeout(stThumbs, 0) } catch (e) { } return } } const fo = focoGet(), mesma = render._v === S.view && app.firstChild && !S._fresh; S._fresh = false; let fb = document.getElementById("fabs"); if (!fb) { fb = document.createElement("div"); fb.id = "fabs"; document.body.appendChild(fb) }
+  if (mesma) { const t = document.createElement("template"); t.innerHTML = html; const fx = document.createElement("div"); t.content.querySelectorAll(":scope > .awa, :scope > .aifab").forEach(e => fx.appendChild(e)); try { morphFilhos(app, t.content); morphFilhos(fb, fx) } catch (er) { console.error("morph", er); app.innerHTML = html; fb.innerHTML = ""; app.querySelectorAll(":scope > .awa, :scope > .aifab").forEach(e => fb.appendChild(e)) } if (fo && fo.view === S.view) { let b = null; try { b = app.querySelector(fo.sel) } catch (e) { } if (b && document.activeElement !== b && !b.disabled) try { b.focus({ preventScroll: true }) } catch (e) { } } }
+  else { app.innerHTML = html; fb.innerHTML = ""; app.querySelectorAll(":scope > .awa, :scope > .aifab").forEach(e => fb.appendChild(e)); focoSet(fo) } try { setTimeout(stThumbs, 0); if (S.view === "aluno") setTimeout(anivCheck, 700) } catch (e) { } if (render._v === S.view) app.classList.remove("vcas"); if (render._v !== S.view) { render._v = S.view; const k = S.navHint === "back" ? "vback" : S.navHint === "tab" ? "vtab" : "vin"; S.navHint = null; app.classList.remove("vin", "vback", "vtab", "vcas"); void app.offsetWidth; app.classList.add(k, "vcas"); clearTimeout(render._ct); render._ct = setTimeout(() => app.classList.remove("vcas"), 700) } if (S.role) novAviso(); if (!mesma) window.scrollTo(0, S.view === "chat" ? 1e6 : 0); else if (S.view === "chat" && innerHeight + scrollY > document.documentElement.scrollHeight - 220) window.scrollTo(0, 1e6);
   if (S.view === "treino") runSave(); tourDraw();
   const g = $("#grp"); if (g) fillEx(); signedImgs(); nImgs(); setTimeout(fabDim, 360);
 }
@@ -5227,7 +5273,7 @@ const CQCAT = [["all", "Todas"], ["tr", "Treinos"], ["cg", "Cargas"], ["sq", "Se
 const cqTile = m => `<button class="cqm${m.ok ? "" : " off"} ${m.rar}" data-a="cqver" data-id="${m.id}">${m.rar === "rara" ? `<span class="rt">RARA</span>` : m.rar === "lend" ? `<span class="rt">LENDÁRIA</span>` : ""}<i>${m.ic}</i><b>${esc(m.t)}</b><small>${m.ok ? m.dt ? "em " + br(m.dt).slice(0, 5) : "conquistada" : "🔒 bloqueada"}</small></button>`;
 function cofreMini(a) { const L = cofreLista(a), ok = L.filter(m => m.ok), ult = ok.filter(m => m.dt).sort((x, y) => y.dt.localeCompare(x.dt)).slice(0, 3); conqSync(a); return `<h2>Cofre de conquistas</h2><button class="card cqmini" data-a="go" data-v="cofre"><span style="font-size:34px">🗝️</span><span style="flex:1;text-align:left"><b>${ok.length} de ${L.length} conquistas</b><span class="unlbar sm"><i style="width:${Math.round(ok.length / L.length * 100)}%"></i></span><small>${ult.length ? "Últimas: " + ult.map(m => m.ic).join(" ") : "Toque para ver"}</small></span><em>›</em></button>` }
 VX.cofre = function () {
-  const a = D.aluno || alunoById(S.sel); if (!a) return ""; conqSync(D.aluno); const L = cofreLista(a), ok = L.filter(m => m.ok), c = S.cqcat || "all", nr = ok.filter(m => m.rar === "rara").length, nl = ok.filter(m => m.rar === "lend").length;
+  const a = D.aluno || alunoById(S.sel); if (!a) return ""; if (D.aluno) try { LS.s("tk_cq_open", JSON.stringify(cofreLista(a).filter(m => m.ok).map(m => m.id))) } catch (e) { } conqSync(D.aluno); const L = cofreLista(a), ok = L.filter(m => m.ok), c = S.cqcat || "all", nr = ok.filter(m => m.rar === "rara").length, nl = ok.filter(m => m.rar === "lend").length;
   let h = `<button class="back" data-a="go" data-v="${D.aluno ? "pontos" : "detalhe"}">‹ Voltar</button><h1>Cofre de conquistas</h1><p class="sub">${D.aluno ? "Seus marcos no app. As raras quase ninguém da turma tem." : esc(a.nome)}</p>`;
   h += `<div class="card" style="display:flex;gap:14px;align-items:center"><div style="font-size:40px">🗝️</div><div style="flex:1"><b style="font-size:17px">${ok.length} de ${L.length} conquistas</b><div class="unlbar sm" style="margin:6px 0"><i style="width:${Math.round(ok.length / L.length * 100)}%"></i></div><small style="color:var(--mute)">${nr || nl ? `${nr} rara${nr === 1 ? "" : "s"} · ${nl} lendária${nl === 1 ? "" : "s"}` : "Continue treinando para desbloquear"}</small></div></div>`;
   h += `<div class="chips">${CQCAT.map(([k, n]) => `<button class="chip" data-a="cqcat" data-v="${k}" aria-pressed="${c === k}">${n}</button>`).join("")}</div>`;
@@ -5237,6 +5283,11 @@ VX.cofre = function () {
   return h;
 };
 AX.cqcat = d => { S.cqcat = d.v; return keep() }; AX.cqver = d => { S.cqid = d.id; return keep() }; AX.cqx = () => { S.cqid = null; return keep() };
+function cqIcone(a) {
+  let ok = []; try { ok = cofreLista(a).filter(m => m.ok).map(m => m.id) } catch (e) { return "" } let vi = null; try { vi = JSON.parse(LS.g("tk_cq_open") || "null") } catch (e) { }
+  if (!vi) { vi = ok; LS.s("tk_cq_open", JSON.stringify(ok)) } const novo = ok.some(id => !vi.includes(id));
+  return `<button class="aib cqib${novo ? " novo" : ""}" data-a="go" data-v="cofre" aria-label="Cofre de conquistas: ${ok.length}${novo ? ", tem conquista nova" : ""}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><b>${novo ? "" : ok.length}</b></button>`;
+}
 function conqSheet(a) {
   if (!a || S.view !== "aluno" || document.querySelector(".uovl")) return ""; const ok = cofreLista(a).filter(m => m.ok); let sv = null; try { sv = JSON.parse(LS.g("tk_cq_v") || "null") } catch (e) { }
   if (!sv) { LS.s("tk_cq_v", JSON.stringify(ok.map(m => m.id))); return "" } const nv = ok.filter(m => !sv.includes(m.id)); if (!nv.length) return ""; const m = nv[0];
@@ -5436,7 +5487,7 @@ function vAlunoL() {
   const hr = new Date().getHours(), p = D.pers || {}, P = pontosDe(a);
   const nl = D.notif.filter(x => !x.lida).length, nm = msgsDe(a.id).filter(x => x.de === "personal" && !x.lida).length;
   let h = stBar();
-  h += `<div class="lhd">${avatar(p.nome || "P", p.foto_path, "width:44px;height:44px;font-size:18px")}<span><b>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}, ${esc(a.nome.split(" ")[0])}</b><small>${esc(p.nome || "Seu personal")}${p.cref ? " · CREF " + esc(p.cref) : ""}</small></span><button class="aib" data-a="go" data-v="chat" aria-label="Mensagens">${aic("mail")}${nm ? `<i></i>` : ""}</button><button class="aib" data-a="avisos" aria-label="Avisos">${aic("bell", 21)}${nl ? `<i></i>` : ""}</button></div>`;
+  h += `<div class="lhd">${avatar(p.nome || "P", p.foto_path, "width:44px;height:44px;font-size:18px")}<span><b>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}, ${esc(a.nome.split(" ")[0])}</b><small>${esc(p.nome || "Seu personal")}${p.cref ? " · CREF " + esc(p.cref) : ""}</small></span>${cqIcone(a)}<button class="aib" data-a="go" data-v="chat" aria-label="Mensagens">${aic("mail")}${nm ? `<i></i>` : ""}</button><button class="aib" data-a="avisos" aria-label="Avisos">${aic("bell", 21)}${nl ? `<i></i>` : ""}</button></div>`;
   const run = runGet(), dsg = document.documentElement.dataset.dsg;
   const hjD = new Date().getDay(), tHj = D.treinos.find(t => !t.arquivado && t.dia === hjD), nx = tHj ? { t: tHj } : D.treinos.filter(t => !t.arquivado).map(t => ({ t, l: execDe(t).map(e => e.data).pop() || "" })).sort((x, y) => x.l.localeCompare(y.l) || x.t.ordem - y.t.ordem)[0];
   // 1) treino (com os dias seguidos dentro)
