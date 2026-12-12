@@ -938,7 +938,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.11-23";
+const VERSAO = "2026.12.11-26";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -3492,21 +3492,15 @@ async function syncAll() {
     keep();
   } catch (e) { } finally { rtBusy = false }
 }
-function subRealtimeAll() {
-  try {
-    const ch = sb.channel("tk-sync");
-    RT_TAB.forEach(t => ch.on("postgres_changes", { event: "*", schema: "public", table: t }, rtLater));
-    ch.subscribe();
-  } catch (e) { }
-}
+function subRealtimeAll() { rtiSub() } // 2026.12.11-26: canal com atualização incremental e controle de queda (ver "Realtime incremental")
 // ao voltar para o app (tela desbloqueada, troca de aba) atualiza na hora
 window.addEventListener("pagehide", () => { try { if (S.view === "treino") runSave() } catch (e) { } });
 window.addEventListener("pageshow", () => { const ap = $("#app"); if (ap && !ap.innerHTML.trim()) try { render() } catch (e) { } });
-document.addEventListener("visibilitychange", () => { if (document.hidden && S.view === "treino") try { runSave() } catch (e) { } const ap = $("#app"); if (!document.hidden && ap && !ap.innerHTML.trim()) try { render() } catch (e) { } if (!document.hidden && S.role) { sb.auth.getSession().catch(() => { }); rtLater() } });
-window.addEventListener("focus", () => { if (S.role) rtLater() });
+document.addEventListener("visibilitychange", () => { if (document.hidden && S.view === "treino") try { runSave() } catch (e) { } const ap = $("#app"); if (!document.hidden && ap && !ap.innerHTML.trim()) try { render() } catch (e) { } if (!document.hidden && S.role) { sb.auth.getSession().catch(() => { }); rtiVolta() } });
+window.addEventListener("focus", () => { if (S.role) rtiVolta() });
 window.addEventListener("online", () => { if (S.role) rtLater() });
 // garantia: confere a cada 30s se a tela está aberta
-setInterval(() => { if (S.role && !document.hidden) syncAll() }, 180000);
+setInterval(() => { if (S.role && !document.hidden && (!RTI.on || !RTI.ok || Date.now() - RTI.fullAt > 9e5)) syncAll() }, 180000); // com Realtime ativo: recarga completa de segurança a cada 15 min (antes: 3 min)
 
 // ---------- link público de cadastro ----------
 async function vPubLoad() {
@@ -5902,6 +5896,93 @@ const REC = /type=recovery/.test(location.hash);
 try { sb.auth.onAuthStateChange(ev => { if (ev === "PASSWORD_RECOVERY" && !S.recov) { S.recov = true; setTimeout(() => go("senha"), 50) } }) } catch (e) { }
 const LS = { g: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, s: (k, v) => { try { localStorage.setItem(k, v) } catch (e) { } }, d: k => { try { localStorage.removeItem(k) } catch (e) { } } };
 const cacheSave = () => { if (S.role) LS.s("tk_cache", JSON.stringify({ role: S.role, D })) };
+// ================= Realtime incremental (2026.12.11-26) =================
+// Antes: cada evento do Realtime chamava rtLater() → syncAll() → loadPro()/loadAluno() (recarga de ~35 consultas).
+// Agora: cada evento atualiza só o registro afetado em D. Quando algo não é seguro (evento com erro, aluno
+// desconhecido, rajada de eventos, canal caiu), cai na recarga completa antiga (rtiFallback → rtLater → syncAll).
+// Desligar e voltar ao comportamento antigo: localStorage.setItem("tk_rti_off", "1") e recarregar o app.
+const RTI_MAP = { alunos: "alunos", execucoes: "exec", anamneses: "anam", agenda: "agenda", pagamentos: "pag", resgates: "resg", leads: "leads", avaliacoes: "aval", notificacoes: "notif", treinos: "treinos", periodizacoes: "per", mural: "mural", mural_reacoes: "reac", atividades: "ativ", humor: "humor", metas: "metas", dietas: "dieta", bonus: "bonus", desafios: "desaf", premios: "premios", agua: "agua" };
+const RTI = { on: LS.g("tk_rti_off") !== "1", ok: false, st: "init", n: 0, full: 0, err: 0, motivo: "", busy: 0, q: [], fila: [], hidAt: 0, fullAt: Date.now(), ch: null, tent: 0, rT: null, sT: null };
+const RTI_SORT = { alunos: (a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")), leads: (a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")), agenda: (a, b) => String(a.inicio || "").localeCompare(String(b.inicio || "")) };
+function rtiFallback(motivo) { RTI.full++; RTI.motivo = motivo; rtLater() }
+// o registro pertence a quem está logado? true = aplica · false = ignora/remove · null = não dá pra saber (recarga completa)
+function rtiEscopo(t, r) {
+  if (S.role === "pro") {
+    if (!D.me) return null; if (t === "alunos" || t === "leads") return r.personal_id === D.me.id;
+    if (r.personal_id && r.personal_id !== D.me.id) return false; if (r.aluno_id && !alunoById(r.aluno_id)) return null; return true;
+  }
+  if (S.role === "aluno") { if (!D.aluno) return null; if (r.personal_id && r.personal_id !== D.aluno.personal_id) return false; return true }
+  return false;
+}
+function rtiTira(k, id) { const i = D[k].findIndex(x => x.id === id); if (i >= 0) { D[k].splice(i, 1); return true } return false }
+function rtiAplica(p) {
+  if (!S.role || !p) return;
+  if (RTI.busy) { RTI.q.push(p); return } // carregamento completo em andamento: aplica depois, por cima do resultado
+  const now = Date.now(); RTI.fila = RTI.fila.filter(x => now - x < 2000); RTI.fila.push(now);
+  if (RTI.fila.length > 30) return rtiFallback("rajada de eventos");
+  try {
+    const t = p.table, ev = p.eventType, nw = p.new || {}, od = p.old || {};
+    if (p.errors && p.errors.length) return rtiFallback("evento com erro");
+    if (t === "personals") {
+      if (ev === "DELETE") return rtiFallback("personal apagado");
+      if (S.role === "pro" && D.me && nw.id === D.me.id) { D.me = Object.assign({}, D.me, nw); if (typeof applyEstilo === "function") try { applyEstilo() } catch (_) { } }
+      else if (S.role === "aluno" && D.pers && nw.id === D.pers.id) { D.pers = Object.assign({}, D.pers, nw); if (typeof applyEstilo === "function") try { applyEstilo() } catch (_) { } }
+      else return; return rtiOk();
+    }
+    if (S.role === "aluno" && t === "alunos") { if (!D.aluno || (nw.id || od.id) !== D.aluno.id) return; if (ev === "DELETE") return rtiFallback("aluno apagado"); D.aluno = Object.assign({}, D.aluno, nw); return rtiOk() }
+    if (S.role === "aluno" && t === "leads") return;
+    const k = RTI_MAP[t]; if (!k || !Array.isArray(D[k])) return rtiFallback("tabela " + t);
+    let novo = false;
+    if (ev === "DELETE") { if (!od.id) return rtiFallback("exclusão sem id"); if (!rtiTira(k, od.id)) return }
+    else {
+      if (!nw.id) return rtiFallback("registro sem id");
+      const sc = rtiEscopo(t, nw); if (sc === null) return rtiFallback("fora do escopo conhecido"); if (sc === false) { if (rtiTira(k, nw.id)) return rtiOk(); return }
+      if (S.role === "aluno" && t === "treinos" && nw.arquivado) { if (!rtiTira(k, nw.id)) return }
+      else { const i = D[k].findIndex(x => x.id === nw.id); if (i >= 0) D[k][i] = Object.assign({}, D[k][i], nw); else { D[k].push(nw); novo = ev === "INSERT" } }
+      if (RTI_SORT[k]) D[k].sort(RTI_SORT[k]);
+      if (S.role === "aluno" && t === "treinos") D.treinos.sort((a, b) => perOrd(a) - perOrd(b) || a.ordem - b.ordem);
+    }
+    if (novo && S.role === "pro") { // mesmos avisos que a recarga completa mostrava
+      if (t === "alunos") toast("🎉 Novo aluno: " + String(nw.nome || "").split(" ")[0]);
+      else if (t === "leads") toast("📥 Novo cadastro pelo link");
+      else if (t === "execucoes") { const a = alunoById(nw.aluno_id); if (a) toast("💪 " + a.nome.split(" ")[0] + " terminou um treino" + (temDor(nw) ? " · ⚠ relatou dor" : "")) }
+    }
+    rtiOk();
+  } catch (e) { RTI.err++; rtiFallback("falha ao aplicar") }
+}
+function rtiOk() { RTI.n++; clearTimeout(RTI.sT); RTI.sT = setTimeout(cacheSave, 1500); rtiRender() }
+// redesenha só quando é seguro (mesmas regras da recarga completa); senão os dados já ficam certos para a próxima tela
+function rtiRender() {
+  clearTimeout(RTI.rT); RTI.rT = setTimeout(() => {
+    if (!S.role || !RT_SAFE.includes(S.view)) return;
+    const el = document.activeElement, editando = el && /INPUT|TEXTAREA|SELECT/.test(el.tagName) && el.type !== "checkbox";
+    const sujo = [...app.querySelectorAll("input,textarea")].some(x => !/checkbox|radio|file|range/.test(x.type) && x.value !== x.defaultValue);
+    if (editando || sujo) return; keep();
+  }, 150);
+}
+function rtiSub() {
+  try {
+    const ch = sb.channel("tk-sync-" + (++RTI.tent)); RTI.ch = ch;
+    RT_TAB.forEach(t => ch.on("postgres_changes", { event: "*", schema: "public", table: t }, p => RTI.on ? rtiAplica(p) : rtLater()));
+    ch.subscribe(st => {
+      const antes = RTI.st; RTI.st = st;
+      if (st === "SUBSCRIBED") { RTI.ok = true; if (antes !== "init" && antes !== "SUBSCRIBED") rtiFallback("reconectou") } // pega o que passou enquanto estava fora
+      else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") {
+        if (RTI.ch !== ch) return; RTI.ok = false; rtiFallback("canal " + st);
+        setTimeout(() => { if (RTI.ch !== ch) return; try { sb.removeChannel(ch) } catch (_) { } rtiSub() }, Math.min(60000, 5000 * RTI.tent));
+      }
+    });
+  } catch (e) { RTI.ok = false }
+}
+// volta para o app: só recarrega tudo se ficou fora mais de 1 min ou se o canal não está ativo
+function rtiVolta() { const fora = RTI.hidAt && Date.now() - RTI.hidAt > 60000; RTI.hidAt = 0; if (!RTI.on || !RTI.ok || fora) rtLater() }
+document.addEventListener("visibilitychange", () => { if (document.hidden) RTI.hidAt = Date.now() });
+// carregamentos completos: guarda eventos que chegarem no meio e reaplica no fim (não perde alteração)
+{ const _lp = loadPro, _la = loadAluno;
+  const emLoad = f => async function () { RTI.busy++; try { return await f.apply(this, arguments) } finally { RTI.busy--; RTI.fullAt = Date.now(); if (!RTI.busy && RTI.q.length) { const q = RTI.q.splice(0); q.forEach(rtiAplica) } } };
+  loadPro = emLoad(_lp); loadAluno = emLoad(_la);
+}
+
 const outbox = () => { try { return JSON.parse(LS.g("tk_out") || "[]") } catch (e) { return [] } };
 const isNet = e => !navigator.onLine || /fetch|network|failed to|load failed|timeout|tempo esgotado|abort|offline|internet|conex|jwt|token|expired/i.test(((e && e.message) || "") + " " + ((e && e.details) || "") + " " + ((e && e.name) || ""));
 const comPrazo = (pr, ms) => Promise.race([Promise.resolve(pr).catch(e => ({ error: { message: "network " + ((e && e.message) || "") } })), new Promise(r => setTimeout(() => r({ error: { message: "timeout" } }), ms))]);
@@ -5913,8 +5994,10 @@ function offBar() {
 function cacheBoot(uid) {
   try { const c = JSON.parse(LS.g("tk_cache") || "null"); if (!c || !c.D) return false; const dono = c.role === "aluno" ? c.D.aluno && c.D.aluno.user_id : c.D.me && c.D.me.id; if (!dono || dono !== uid || (c.role !== "aluno" && c.role !== "pro")) return false; D = c.D; S.role = c.role; go(c.role === "aluno" ? "aluno" : "inicio"); return true } catch (e) { return false }
 }
+function sessUid() { try { const k = Object.keys(localStorage).find(x => /^sb-.+-auth-token$/.test(x)); const v = k && JSON.parse(localStorage.getItem(k)); return (v && (v.user || (v.currentSession || {}).user || {}).id) || null } catch (e) { return null } }
 function offlineBoot() {
-  try { const c = JSON.parse(LS.g("tk_cache") || "null"); if (!c) return false; D = c.D; S.role = c.role; offBar(); go(c.role === "aluno" ? "aluno" : "inicio"); return true } catch (e) { return false }
+  try { const c = JSON.parse(LS.g("tk_cache") || "null"); if (!c || !c.D) return false; const uid = sessUid(), dono = c.role === "aluno" ? c.D.aluno && c.D.aluno.user_id : c.D.me && c.D.me.id;
+    if (!uid || !dono || dono !== uid || (c.role !== "aluno" && c.role !== "pro")) return false; D = c.D; S.role = c.role; offBar(); go(c.role === "aluno" ? "aluno" : "inicio"); return true } catch (e) { return false }
 }
 async function flushOut() {
   if (!navigator.onLine || flushOut.on) return; const q = outbox(); if (!q.length) return offBar(); flushOut.on = true; try { await flushOut2(q) } finally { flushOut.on = false } }
@@ -6475,7 +6558,8 @@ async function A(act, t) {
     }
     case "otp": { const em = val("em").toLowerCase(); if (!em) return toast("Digite seu e-mail"); const { error } = await sb.auth.signInWithOtp({ email: em }); if (error) return toast("Não foi possível enviar o código."); S.email = em; S.auth = "code"; return go("auth") }
     case "verify": { const { error } = await sb.auth.verifyOtp({ email: S.email, token: val("cd"), type: "email" }); if (error) return toast("Código inválido ou expirado."); return entrar() }
-    case "sair": LS.d("tk_swap"); S.tour = null; tourDraw(); document.querySelectorAll("#anivov,.motov,.novtoast").forEach(x => x.remove()); S.lg = null; S.amsg = []; S.aiPlan = null; LS.d("tk_cache"); LS.d("tk_run"); LS.d("tk_run_id"); await sb.auth.signOut(); D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agenda: [], videos: [], aval: [], anam: [], notif: [], premios: [], resg: [], bonus: [], pag: [], modelos: [], desaf: [], parc: [], msg: [], ativ: [], metas: [], humor: [], mural: [], reac: [], rank: [], agua: [], dieta: [], pers: null, aluno: null }; S.role = null; return go("boas");
+    case "sair": { const me = stMe(); if (me) { if (navigator.onLine) { try { await flushOut() } catch (_) { } } const q = outbox(), mine = q.filter(it => !it.uid || it.uid === me); if (mine.length) { if (!confirm(`Você tem ${mine.length} registro${mine.length > 1 ? "s" : ""} de treino ainda não enviado${mine.length > 1 ? "s" : ""}. Eles ficam guardados neste aparelho e são enviados quando você entrar de novo nesta conta. Sair mesmo assim?`)) return; LS.s("tk_out", JSON.stringify(q.map(it => it.uid ? it : Object.assign(it, { uid: me })))) } } }
+      LS.d("tk_swap"); S.tour = null; tourDraw(); document.querySelectorAll("#anivov,.motov,.novtoast").forEach(x => x.remove()); S.lg = null; S.amsg = []; S.aiPlan = null; LS.d("tk_cache"); LS.d("tk_run"); LS.d("tk_run_id"); await sb.auth.signOut(); D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agenda: [], videos: [], aval: [], anam: [], notif: [], premios: [], resg: [], bonus: [], pag: [], modelos: [], desaf: [], parc: [], msg: [], ativ: [], metas: [], humor: [], mural: [], reac: [], rank: [], agua: [], dieta: [], pers: null, aluno: null }; S.role = null; return go("boas");
     case "soon": return toast("Em breve: " + d.t);
     case "home": S.home = d.h; return render();
     case "rp": S.rp = +d.p; return render();
