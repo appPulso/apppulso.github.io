@@ -938,7 +938,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.11-27";
+const VERSAO = "2026.12.11-28";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -951,15 +951,15 @@ setTimeout(verChecar, 4000); document.addEventListener("visibilitychange", () =>
 
 // ---------- dados ----------
 async function loadPro() {
-  iaCfgLoad(); setTimeout(() => { duLoad(1); tuLoad(1); fzLoad(1) }, 400);
+  iaCfgLoad(); { cargaNova(); setTimeout(() => { duLoad(); tuLoad(); fzLoad() }, 400) } // etapa 5: sem consulta repetida no login // 2026.12.11-28: só força na 1ª carga de cada conta
   sb.from("mp_assinaturas").select("*").then(x => { if (!x.error) { D.mpa = x.data || []; if (S.view === "detalhe") keep() } });
   sb.from("pro_assinaturas").select("*").then(x => { if (!x.error) { D.proa = x.data || []; if (S.view === "assin") keep() } });
   sb.from("exercicios_custom").select("*").then(x => { if (!x.error) { D.exc = x.data || []; excAplicar(); if (["biblioteca", "picker", "fichat"].includes(S.view)) keep() } });
   const r = await Promise.all(["alunos", "periodizacoes", "treinos", "execucoes", "leads", "agenda", "videos", "avaliacoes", "anamneses", "notificacoes", "premios", "resgates", "bonus", "pagamentos", "modelos", "desafios", "parceiros", "mensagens", "atividades", "metas", "humor", "mural", "mural_reacoes", "ranking", "agua", "dietas"].map(t => qJan(t)));
   r.forEach(x => { if (x.error) fail(x.error) });
   dzPartLoad();
-  ["checkins", "habitos", "videos_exec", "produtos", "produto_vendas", "indicacoes"].forEach((t, i) => sb.from(t).select("*").then(x => { if (!x.error) { D[["ck", "hab", "vex", "prod", "pvend", "ind"][i]] = x.data || []; if (["detalhe", "inicio"].includes(S.view)) keep() } })); stLoad();
-  sb.from("extras").select("*").then(x => { if (!x.error) { D.extras = x.data || []; if (["cofre", "detalhe"].includes(S.view)) keep() } });
+  ["checkins", "habitos", "videos_exec", "produtos", "produto_vendas", "indicacoes"].forEach((t, i) => qTudo(() => sb.from(t).select("*"), t).then(x => { if (!x.error) { D[["ck", "hab", "vex", "prod", "pvend", "ind"][i]] = x.data || []; if (["detalhe", "inicio"].includes(S.view)) keep() } })); stCarga();
+  qTudo(() => sb.from("extras").select("*"), "extras").then(x => { if (!x.error) { D.extras = x.data || []; if (["cofre", "detalhe"].includes(S.view)) keep() } });
   [D.alunos, D.per, D.treinos, D.exec, D.leads, D.agenda, D.videos, D.aval, D.anam, D.notif, D.premios, D.resg, D.bonus, D.pag, D.modelos, D.desaf, D.parc, D.msg, D.ativ, D.metas, D.humor, D.mural, D.reac, D.rank, D.agua, D.dieta] = r.map(x => x.data || []);
   D.alunos.sort((a, b) => b.criado_em.localeCompare(a.criado_em));
   D.leads.sort((a, b) => b.criado_em.localeCompare(a.criado_em));
@@ -973,15 +973,33 @@ async function loadAluno() {
   sb.from("periodizacoes").select("*").then(x => { if (!x.error) { D.per = x.data || []; D.treinos.sort((a, b) => perOrd(a) - perOrd(b) || a.ordem - b.ordem); if (S.view === "aluno") keep() } });
   const r = await Promise.all(["treinos", "execucoes", "agenda", "videos", "avaliacoes", "anamneses", "notificacoes", "premios", "resgates", "bonus", "pagamentos", "modelos", "desafios", "parceiros", "mensagens", "atividades", "metas", "humor", "mural", "mural_reacoes", "ranking", "agua", "dietas"].map(t => qJan(t)));
   sb.from("mp_assinaturas").select("*").then(x => { if (!x.error) D.mpa = x.data || [] });
-  sb.from("extras").select("*").then(x => { if (!x.error) { D.extras = x.data || []; if (["ativ", "prancha"].includes(S.view)) keep() } }); duLoad(1); setTimeout(() => { tuLoad(1); fzLoad(1) }, 300);
+  qTudo(() => sb.from("extras").select("*"), "extras").then(x => { if (!x.error) { D.extras = x.data || []; if (["ativ", "prancha"].includes(S.view)) keep() } }); { cargaNova(); duLoad(); setTimeout(() => { tuLoad(); fzLoad() }, 300) } // etapa 5: sem consulta repetida no login
   dzPartLoad();
-  ["checkins", "habitos", "videos_exec", "indicacoes"].forEach((t, i) => sb.from(t).select("*").then(x => { if (!x.error) { D[["ck", "hab", "vex", "ind"][i]] = x.data || []; if (["aluno", "evoa", "checkin", "videosA"].includes(S.view)) keep() } })); stLoad();
+  ["checkins", "habitos", "videos_exec", "indicacoes"].forEach((t, i) => qTudo(() => sb.from(t).select("*"), t).then(x => { if (!x.error) { D[["ck", "hab", "vex", "ind"][i]] = x.data || []; if (["aluno", "evoa", "checkin", "videosA"].includes(S.view)) keep() } })); stCarga();
   r.forEach(x => { if (x.error) fail(x.error) });
   [D.treinos, D.exec, D.agenda, D.videos, D.aval, D.anam, D.notif, D.premios, D.resg, D.bonus, D.pag, D.modelos, D.desaf, D.parc, D.msg, D.ativ, D.metas, D.humor, D.mural, D.reac, D.rank, D.agua, D.dieta] = r.map(x => x.data || []);
   D.treinos = D.treinos.filter(t => !t.arquivado).sort((a, b) => a.ordem - b.ordem); cacheSave(); warmImgs();
 }
 const JAN = { mensagens: "criado_em", notificacoes: "criado_em", mural: "criado_em", humor: "data", agua: "data" };
-function qJan(t) { const q = sb.from(t).select("*"), c = JAN[t]; if (!c) return q; const d = new Date(Date.now() - 120 * 864e5); return q.gte(c, c === "data" ? ymdL(d) : d.toISOString()) }
+function qBase(t) { const q = sb.from(t).select("*"), c = JAN[t]; if (!c) return q; const d = new Date(Date.now() - 120 * 864e5); return q.gte(c, c === "data" ? ymdL(d) : d.toISOString()) }
+// ===== paginação além do limite de 1.000 linhas (2026.12.11-28 · etapa 4) =====
+// O Supabase devolve no máximo 1.000 linhas por consulta (padrão "Max rows"). Antes o app recebia só as primeiras 1.000, sem aviso.
+// Agora: a 1ª página é pedida igual a antes; só se vier cheia (1.000) o resto é buscado em páginas com ordem fixa por id,
+// sem repetir (dedup por id) e depois reordenado por criado_em, quando existir, para manter a ordem de inclusão.
+// Com menos de 1.000 linhas o resultado é idêntico ao de antes. Nada de histórico é cortado.
+const PAG = 1000, PAG_INFO = {};
+async function qTudo(mk, nome) {
+  const r = await mk().range(0, PAG - 1); if (r.error || !Array.isArray(r.data) || r.data.length < PAG) return r;
+  const vistos = new Set(), all = [];
+  for (let i = 0; i < 500000; i += PAG) {
+    const p = await mk().order("id").range(i, i + PAG - 1); if (p.error) return { data: r.data, error: p.error };
+    for (const x of p.data || []) if (!vistos.has(x.id)) { vistos.add(x.id); all.push(x) }
+    if (!p.data || p.data.length < PAG) break;
+  }
+  if (all.length && all[0].criado_em !== undefined) all.sort((a, b) => String(a.criado_em || "").localeCompare(String(b.criado_em || "")));
+  if (nome) PAG_INFO[nome] = all.length; return { data: all, error: null };
+}
+function qJan(t) { return qTudo(() => qBase(t), t) }
 const alunoById = id => D.alunos.find(a => a.id === id);
 const treinosDe = a => D.treinos.filter(t => t.aluno_id === a.id && !t.arquivado).sort((x, y) => perOrd(x) - perOrd(y) || x.ordem - y.ordem);
 const treinosArq = a => D.treinos.filter(t => t.aluno_id === a.id && t.arquivado).sort((x, y) => String(y.arquivado_em || "").localeCompare(String(x.arquivado_em || "")));
@@ -1029,6 +1047,15 @@ function idxExec() {
   return IDX;
 }
 const exDe = id => (idxExec().ex.get(id) || []).slice();
+// 2026.12.11-28: treino por id via mapa (antes D.treinos.find para cada treino feito → muito lento com milhares de registros).
+// Mesma regra de revalidação do índice: troca do array, tamanho diferente ou objeto trocado → refaz. Em ids repetidos vale o 1º, como no find.
+const TRM = { m: null, ref: null, src: null, ok: false, pend: false };
+function trPorId(id) {
+  const T = D.treinos || [];
+  if (!(TRM.ok && TRM.src === T && T.length === TRM.ref.length) && (TRM.src !== T || idxMudou(T, TRM.ref))) { const m = new Map(); for (const t of T) if (!m.has(t.id)) m.set(t.id, t); TRM.m = m; TRM.ref = T.slice(); TRM.src = T }
+  TRM.ok = true; if (!TRM.pend) { TRM.pend = true; setTimeout(() => { TRM.pend = false; TRM.ok = false }, 0) }
+  return TRM.m.get(id);
+}
 const atDe = id => (idxExec().at.get(id) || []).slice();
 const lastExec = a => { const I = idxExec(); if (I.last.has(a.id)) return I.last.get(a.id); const v = [...(I.ex.get(a.id) || []).map(e => e.data), ...(I.at.get(a.id) || []).map(x => x.data)].sort().pop(); I.last.set(a.id, v); return v };
 function stat(a) {
@@ -2118,7 +2145,7 @@ function vBloq(b) {
 function vFeed() {
   const hj = hoje(), ont = dLoc(new Date(Date.now() - 864e5)), sem = dLoc(new Date(Date.now() - 6 * 864e5)), av = a => `<div class="av">${a && a.foto_path ? `<img src="${esc(marcaUrl(a.foto_path))}" alt="">` : esc(((a && a.nome) || "?").charAt(0))}</div>`, fx = n => String(n).replace(".", ",");
   const ev = [], F = S.ftf || "tudo", nm = a => esc(a.nome.split(" ")[0]);
-  D.exec.forEach(e => { const a = alunoById(e.aluno_id), t = D.treinos.find(x => x.id === e.treino_id); if (!a) return; const dor = temDor(e), fb = !!(e.esforco || e.comentario);
+  D.exec.forEach(e => { const a = alunoById(e.aluno_id), t = trPorId(e.treino_id); if (!a) return; const dor = temDor(e), fb = !!(e.esforco || e.comentario);
     ev.push({ k: "treino", fb, d: e.data, ts: e.criado_em || e.data, a, ic: "💪", t: `<b>${nm(a)}</b> treinou ${t ? esc(t.grupo) : "um treino"}`, sub: [e.duracao_seg ? Math.round(e.duracao_seg / 60) + " min" : "", e.volume ? Math.round(e.volume).toLocaleString("pt-BR") + " kg" : "", e.esforco ? "esforço " + e.esforco + "/5" : "", e.ajuste ? "⚙️ ajustou: " + e.ajuste.rot : ""].filter(Boolean).join(" · "), q: e.comentario, bad: dor ? ["bd", e.dor_local ? "dor: " + esc(e.dor_local) : "dor"] : e.esforco >= 5 ? ["wn", "muito pesado"] : null, nl: !e.lido && fb }) });
   D.ativ.forEach(x => { const a = alunoById(x.aluno_id); if (a) ev.push({ k: "treino", d: x.data, ts: x.data, a, ic: "🏃", t: `<b>${nm(a)}</b> fez ${esc(x.tipo || "atividade")}`, sub: [x.minutos ? x.minutos + " min" : "", x.intensidade || ""].filter(Boolean).join(" · ") }) });
   D.aval.forEach(x => { const a = alunoById(x.aluno_id); if (a) ev.push({ k: "aluno", d: (x.data || "").slice(0, 10), ts: x.data, a, ic: "📏", t: `<b>${nm(a)}</b> ${x.origem === "aluno" ? "registrou" : "fez"} avaliação`, sub: [x.peso ? fx(x.peso) + " kg" : "", x.gordura ? fx(x.gordura) + "% gordura" : ""].filter(Boolean).join(" · ") }) });
@@ -2162,7 +2189,7 @@ function vFbCentral() {
   if (!L.length) return h + `<p class="empty">${f === "lidos" ? "Nenhum feedback lido ainda." : "Tudo em dia ✓ Nenhum feedback pendente."}</p>`;
   const mx = S.fmax || 12;
   L.slice(0, mx).forEach(e => {
-    const a = alunoById(e.aluno_id), t = D.treinos.find(x => x.id === e.treino_id), nm = a ? a.nome : "Aluno", dor = temDor(e);
+    const a = alunoById(e.aluno_id), t = trPorId(e.treino_id), nm = a ? a.nome : "Aluno", dor = temDor(e);
     const msg = `Oi ${nm.split(" ")[0]}! Vi seu feedback${t ? " do treino de " + t.grupo : ""}. ` + (dor ? "Você sentiu dor: onde foi e quando começou? Vamos ajustar o treino." : e.esforco >= 4 ? "Foi um treino pesado, né? Se precisar, eu ajusto as cargas." : "Mandou muito bem, continue assim! 💪");
     h += `<div class="card fbc${e.lido ? "" : " nw"}"><div class="stu"><div class="av">${esc(nm.charAt(0))}</div><div class="n"><b>${esc(nm)}</b><span>${esc(t ? t.grupo : "Treino")} · ${br(e.data)}</span></div>${e.lido ? "" : `<span class="tag wn">Novo</span>`}</div><div class="esf"><span class="dts">${[1, 2, 3, 4, 5].map(n => `<i class="dt${n <= (e.esforco || 0) ? " on" : ""}"></i>`).join("")}</span><span>${ESF[e.esforco || 0] || "Sem nota de esforço"}</span>${dor ? `<span class="tag bd">⚠ Dor${e.dor_local ? ": " + esc(e.dor_local) : ""}</span>` : ""}</div>${e.comentario ? `<p class="qt">“${esc(e.comentario)}”</p>` : ""}${(e.cargas || []).filter(c => c.o).map(c => `<p class="sub" style="margin:6px 0 0">📝 <b>${esc(c.n)}:</b> ${esc(c.o)}</p>`).join("")}<div class="row" style="flex-wrap:wrap">${a && a.whatsapp ? `<a class="mini f" target="_blank" rel="noopener" href="https://wa.me/${waNum(a.whatsapp)}?text=${encodeURIComponent(msg)}"${e.lido ? "" : ` data-a="fbresp" data-id="${e.id}"`}>Responder</a>` : ""}${e.lido ? "" : `<button class="mini" data-a="lerfb" data-id="${e.id}">Marcar lido</button>`}${a ? `<button class="mini" data-a="veraluno" data-id="${a.id}">Ver aluno</button>` : ""}</div></div>`;
   });
@@ -2487,7 +2514,7 @@ function antesDepois(l) {
 // ---------- desafios ----------
 // ================= desafios em grupo =================
 const DZR = {}, DZP = {}, DZF = {};
-function dzPartLoad() { sb.from("desafio_part").select("*").then(x => { if (!x.error) { D.dpart = x.data || []; if (["aluno", "inicio", "desafios", "dzver"].includes(S.view)) keep() } }) }
+function dzPartLoad() { qTudo(() => sb.from("desafio_part").select("*"), "desafio_part").then(x => { if (!x.error) { D.dpart = x.data || []; if (["aluno", "inicio", "desafios", "dzver"].includes(S.view)) keep() } }) }
 const DZ_REGRAS = [["treino", "🏋️ Treino concluído", "Máximo 1 por dia", 10, 1], ["completo", "✅ Treino 100% completo", "Todas as séries marcadas", 5, 1], ["seq3", "📅 3 dias seguidos", "Treinando sem pular", 10, 1], ["cardio", "🏃 Cardio", "A cada 20 min, até 3x por dia", 5, 1], ["recorde", "🏆 Recorde pessoal", "Maior carga num exercício, até 3 por dia", 10, 1], ["agenda", "📍 Presença no horário", "Treino agendado concluído", 5, 0], ["agua", "💧 Meta de água", "Bateu a meta do dia", 3, 0], ["sono", "😴 Dormiu 7h ou mais", "Registrado no app", 3, 0], ["refeicao", "🥗 Refeição com foto", "Até 3 por dia", 2, 0], ["checkin", "📝 Check-in semanal", "Respondido no período", 10, 0], ["aval", "📏 Avaliação física", "Feita no período", 15, 0], ["melhora", "📉 Melhorou na avaliação", "Peso menor que na anterior", 20, 0], ["post", "📸 Foto no mural do grupo", "1 por dia", 2, 1], ["abd", "🔥 Abdômen", "4 séries ou mais no dia (treino ou avulso)", 5, 1], ["prancha", "🧱 Prancha", "1 min ou mais no dia, somando as tentativas", 10, 1], ["prancha_rec", "🧱 Recorde na prancha", "Bateu o próprio tempo", 5, 0], ["series", "💪 Séries feitas", "A cada 10 séries no dia", 2, 0]];
 const DZ_TIPOS = [["treinos", "🏋️", "Mais treinos", "Ganha quem treinar mais vezes no período", "Meta (treinos no período)", 16], ["semanal", "📅", "Sem falhar", "Cumprir X treinos por semana, todas as semanas", "Treinos por semana", 3], ["peso", "📉", "% de peso perdido", "O ranking mostra só a porcentagem, nunca o peso", "Meta (% a perder)", 3], ["habitos", "💧", "Hábitos", "Dias com água e sono em dia", "Meta (dias)", 20], ["volume", "🏆", "Volume total", "Soma de carga × séries × repetições", "Meta (kg no total)", 50000], ["cardio", "🏃", "Cardio", "Mais minutos de aeróbico no período", "Meta (minutos no período)", 600], ["prancha", "🧱", "Prancha", "Mais minutos de prancha somados no período", "Meta (minutos de prancha)", 30]];
 const dzV2 = d => !!(d && d.regras);
@@ -3320,7 +3347,7 @@ async function entrar() {
       if (D.aluno) { loadNutriExtra(); try { LS.s("tk_last", JSON.stringify({ role: "aluno", email: data.session.user.email, nome: D.aluno.nome })) } catch (e) { } } go("aluno"); if (D.aluno) { const r = runGet(); if (r && r.ini) { setTimeout(() => A("runcont", document.body), 0); toast("Continuando seu treino de onde parou 💪") } } if (D.aluno && !LS.g("tk_tour_a_" + D.aluno.id) && !S.tour) { S.tour = { ask: 1, a: true }; tourDraw() }
     }
   } catch (e) { if (!navigator.onLine && offlineBoot()) return; throw e }
-  flushOut().catch(() => {}); subRealtime(); if (!rtOn2) { rtOn2 = true; subRealtimeAll() }
+  flushOut().catch(() => {}); subRealtime(); if (!rtOn2 || RTI.role !== S.role) { rtOn2 = true; subRealtimeAll() } // troca de perfil na mesma sessão: assina de novo com a lista certa
 }
 let rtOn2 = false;
 
@@ -3509,7 +3536,7 @@ async function syncAll() {
     keep();
   } catch (e) { } finally { rtBusy = false }
 }
-function subRealtimeAll() { rtiSub() } // 2026.12.11-26: canal com atualização incremental e controle de queda (ver "Realtime incremental")
+function subRealtimeAll() { if (RTI.ch) { try { sb.removeChannel(RTI.ch) } catch (_) { } RTI.ch = null } rtiSub() } // 2026.12.11-26: canal com atualização incremental e controle de queda (ver "Realtime incremental")
 // ao voltar para o app (tela desbloqueada, troca de aba) atualiza na hora
 window.addEventListener("pagehide", () => { try { if (S.view === "treino") runSave() } catch (e) { } });
 window.addEventListener("pageshow", () => { const ap = $("#app"); if (ap && !ap.innerHTML.trim()) try { render() } catch (e) { } });
@@ -3843,7 +3870,7 @@ function stCompHtml() {
 function stComp() { let o = $("#stcov"); if (!S.stc) { stCamStop(); if (o) o.remove(); document.body.classList.remove("stopen"); return } if (!o) { o = document.createElement("div"); o.id = "stcov"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-label", "Postar story"); document.body.appendChild(o); document.body.classList.add("stopen") } const lg = $("#stleg"); if (lg) S.stc.leg = lg.value.slice(0, 140); const cam = S.stc.stage !== "edit", vOld = $("#stvid"); o.innerHTML = stCompHtml(); if (cam) { const v = $("#stvid"); if (v && stCamStop.s) { v.srcObject = stCamStop.s; v.play().catch(() => { }) } } else { stCamStop(); stDrag() } }
 function stCardHoje() {
   if (S.role !== "aluno" || !D.aluno) return null; const hj = ymdL(new Date()), e = D.exec.filter(x => x.aluno_id === D.aluno.id && (x.data === hj || String(x.criado_em || "").slice(0, 10) === hj)).pop(); if (!e) return null;
-  const t = D.treinos.find(x => x.id === e.treino_id) || {}, st = (streakInfo(D.aluno.id) || {}).cur || 0;
+  const t = trPorId(e.treino_id) || {}, st = (streakInfo(D.aluno.id) || {}).cur || 0;
   return { g: t.grupo || "Treino", min: e.duracao_seg ? Math.max(1, Math.round(e.duracao_seg / 60)) : null, ex: (e.cargas || []).length || (t.exercicios || []).length || null, sem: st >= 2 ? st : null };
 }
 function vStoriesCfg() {
@@ -4830,6 +4857,14 @@ const TU_N = [["☀️", "manhã"], ["🌤️", "tarde"], ["🌙", "noite"]];
 const TU_M = { series: ["🏋️", "Séries válidas", "Conta sozinho as séries que você marca, com 40 s ou mais entre séries do mesmo exercício."], descanso: ["⏱️", "Descanso disciplinado", "Respeitar o descanso da ficha em pelo menos 80% das séries. Conta sozinho."] };
 const FZ_T = { prancha: ["🧱", "Prancha", "1 tentativa com o cronômetro", v => mmss(v)], abd: ["💥", "Abdominais em 2 min", "conte e digite no fim", v => Math.round(v) + " abdominais"], km20: ["🏃", "Mais km em 20 min", "esteira, bike ou rua", v => nPt(v) + " km"], incl6: ["⛰️", "Esteira na inclinação 6", "mais km em 15 min", v => nPt(v) + " km"] };
 const TU = { d: null, t: 0 }, FZ = { d: null, t: 0 };
+// ===== carregamento sob demanda (2026.12.11-28 · etapa 3) =====
+// Antes, toda recarga completa forçava duelos_estado, turno_placar, fin_estado e stories (4 a 6 consultas).
+// Agora a recarga respeita o intervalo que cada função já tinha (duelos 1 min, turno 3 min, fin 1 min, stories 2 min).
+// Na 1ª carga de cada conta (login ou troca de conta) tudo é forçado e os dados da conta anterior são limpos.
+// As telas de jogos/desafios/turno continuam carregando os próprios dados ao abrir, como antes.
+let CARGA_DONO = null;
+function cargaNova() { const me = stMe(); if (me && me === CARGA_DONO) return 0; if (CARGA_DONO !== null) { TU.d = null; FZ.d = null; if (D) { D.duel = []; D.st = [] } } CARGA_DONO = me; TU.t = 0; FZ.t = 0; duLoad.t = 0; stLoad.t = 0; return 1 } // troca de conta: limpa o que era da conta anterior
+function stCarga() { if (!stLoad.t || Date.now() - stLoad.t > 12e4 || CARGA_DONO !== stMe()) stLoad() }
 function tuLoad(f) { if (!f && TU.t && Date.now() - TU.t < 18e4) return; TU.t = Date.now(); sb.rpc("turno_placar").then(r => { if (!r.error && r.data && typeof r.data === "object") { TU.d = r.data; if (["treino", "aluno", "turno", "desafios", "inicio"].includes(S.view)) { const y = scrollY; render(); scrollTo(0, y) } } }).catch(() => { }) }
 function fzLoad(f) { if (!f && FZ.t && Date.now() - FZ.t < 6e4) return; FZ.t = Date.now(); sb.rpc("fin_estado").then(r => { if (!r.error && r.data && typeof r.data === "object") { FZ.d = r.data; if (["fbk", "aluno", "fin", "desafios", "inicio"].includes(S.view)) { const y = scrollY; render(); scrollTo(0, y) } } }).catch(() => { }) }
 setInterval(() => { if (!S.role || document.hidden) return; if (S.view === "treino" && S.wini && S.role === "aluno") tuLoad(); if (S.role === "pro" && S.view === "desafios") { tuLoad(); fzLoad() } }, 6e4);
@@ -4933,7 +4968,7 @@ document.addEventListener("change", async ev => { const t = ev.target; if (!t ||
 const NOVO_APP = "https://apppulso.github.io";
 // só conta quem concluiu treino depois que a versão nova começou a se identificar e nunca abriu a versão nova
 const ANT0 = "2026-12-11T03:00:00Z";
-function antigosL() { return (D.alunos || []).filter(a => a.user_id && !a.app_visto && D.exec.some(e => e.aluno_id === a.id && String(e.criado_em || "") > ANT0)) }
+function antigosL() { return (D.alunos || []).filter(a => a.user_id && !a.app_visto && exDe(a.id).some(e => String(e.criado_em || "") > ANT0)) }
 function antigosCard() { const L = antigosL(); if (!L.length || LS.g("tk_antok") === hoje()) return ""; return `<button class="mrow" data-a="go" data-v="antigos"><span>📲</span><span><b>${L.length} aluno${L.length > 1 ? "s" : ""} no app antigo</b><small>Eles gastam muito tráfego com vídeos. Toque para avisar</small></span><em>›</em></button>` }
 const antMsg = a => `Oi ${pn1(a.nome)}! O app de treinos mudou de endereço e a versão antiga vai parar de mostrar os vídeos. É rapidinho: abra ${NOVO_APP} no Safari (ou Chrome), toque em Compartilhar → Adicionar à Tela de Início e entre com seu e-mail e senha. Depois pode apagar o ícone antigo. 💪`;
 VX.antigos = () => {
@@ -4994,7 +5029,7 @@ function cargaRefs(aid, n) {
   ex.forEach(e => (e.cargas || []).forEach(c => { const v = numC(c.c); if (!(v > 0)) return; const o = M[c.n] = M[c.n] || { n: c.n, k: 0, at: 0, ant: 0, s: [] }; o.k++; o.at = v; o.s.push(v); if (e.data <= lim) o.ant = Math.max(o.ant, v) }));
   return Object.values(M).sort((x, y) => y.k - x.k).slice(0, n || 3);
 }
-function semanaInfo(aid) { const seg = segunda(), ex = D.exec.filter(e => e.aluno_id === aid && e.data >= seg), plan = Math.max(1, Math.min(6, D.treinos.filter(t => !t.arquivado).length || 3)); let f = 0, p = 0; ex.forEach(e => { const t = D.treinos.find(x => x.id === e.treino_id); (e.cargas || []).forEach(c => { f += +c.s || 0 }); ((t && t.exercicios) || []).forEach(x => p += +x.s || 0) }); const es = ex.map(e => +e.esforco).filter(v => v > 0); return { n: new Set(ex.map(e => e.data)).size, plan, adh: p ? Math.min(100, Math.round(f / p * 100)) : 0, esf: es.length ? es.reduce((s, v) => s + v, 0) / es.length : null } }
+function semanaInfo(aid) { const seg = segunda(), ex = D.exec.filter(e => e.aluno_id === aid && e.data >= seg), plan = Math.max(1, Math.min(6, D.treinos.filter(t => !t.arquivado).length || 3)); let f = 0, p = 0; ex.forEach(e => { const t = trPorId(e.treino_id); (e.cargas || []).forEach(c => { f += +c.s || 0 }); ((t && t.exercicios) || []).forEach(x => p += +x.s || 0) }); const es = ex.map(e => +e.esforco).filter(v => v > 0); return { n: new Set(ex.map(e => e.data)).size, plan, adh: p ? Math.min(100, Math.round(f / p * 100)) : 0, esf: es.length ? es.reduce((s, v) => s + v, 0) / es.length : null } }
 function volSemanas(aid, k) { const out = []; for (let i = k - 1; i >= 0; i--) { const ini = new Date(segunda() + "T12:00:00"); ini.setDate(ini.getDate() - 7 * i); const a0 = ymdL(ini), a1 = ymdL(new Date(ini.getTime() + 6 * 864e5)); out.push(D.exec.filter(e => e.aluno_id === aid && e.data >= a0 && e.data <= a1).reduce((s, e) => s + (+e.volume || 0), 0) / 1000) } return out }
 function dsgHomeA(a) {
   const d = document.documentElement.dataset.dsg; if (!d || d === "classico" || runGet()) return "";
@@ -5248,7 +5283,7 @@ function avalHero(l) {
 // ---------- aluno: "visto pelo personal" ----------
 function meusFb(a) {
   const L = D.exec.filter(e => e.aluno_id === a.id && (e.esforco || e.comentario || e.dor)).sort((x, y) => (y.criado_em || y.data).localeCompare(x.criado_em || x.data)).slice(0, 5); if (!L.length) return "";
-  return `<h2>Seus feedbacks</h2><div class="card">${L.map(e => { const t = D.treinos.find(x => x.id === e.treino_id); return `<div class="kv"><span style="color:var(--ink)">${esc(t ? t.grupo : "Treino")}<br><small style="color:var(--mute)">${br(e.data)}${e.comentario ? " · “" + esc(String(e.comentario).slice(0, 50)) + "”" : ""}</small></span><b class="${e.lido ? "fbv" : "fbn"}">${e.lido ? "✓ Visto pelo personal" : "⏳ Ainda não visto"}</b></div>` }).join("")}</div>`;
+  return `<h2>Seus feedbacks</h2><div class="card">${L.map(e => { const t = trPorId(e.treino_id); return `<div class="kv"><span style="color:var(--ink)">${esc(t ? t.grupo : "Treino")}<br><small style="color:var(--mute)">${br(e.data)}${e.comentario ? " · “" + esc(String(e.comentario).slice(0, 50)) + "”" : ""}</small></span><b class="${e.lido ? "fbv" : "fbn"}">${e.lido ? "✓ Visto pelo personal" : "⏳ Ainda não visto"}</b></div>` }).join("")}</div>`;
 }
 // ---------- aluno: boas-vindas guiadas ----------
 function onbPassos(a) {
@@ -5575,7 +5610,7 @@ function renovCard() {
 const DREG = [["joelho", /joelh/], ["lombar", /lombar|coluna|costas baixa|lombo/], ["ombro", /ombro/], ["quadril", /quadril|virilha|gl[uú]te/], ["tornozelo", /tornozel|p[eé]\b/], ["punho", /punho|m[aã]o/], ["cotovelo", /cotovel/], ["pescoço", /pesco|cervical|trap[eé]zio/], ["posterior", /posterior|isquio/], ["panturrilha", /panturr/], ["costas", /costa|dorsal/], ["peito", /peito|peitoral/]];
 const DPOS = { joelho: [50, 165, 70, 165], lombar: [60, 100], ombro: [36, 50, 84, 50], quadril: [50, 112, 70, 112], tornozelo: [50, 212, 70, 212], punho: [29, 104, 91, 104], cotovelo: [29, 80, 91, 80], "pescoço": [60, 37], posterior: [50, 140, 70, 140], panturrilha: [50, 188, 70, 188], costas: [60, 70], peito: [60, 58] };
 function doresDe(aid) {
-  const L = []; exDe(aid).forEach(e => { const t = D.treinos.find(x => x.id === e.treino_id), txt = [e.dor ? e.dor_local || "" : "", ...(e.cargas || []).filter(c => c.dor || dorTx(c.o)).map(c => (c.dl || c.o || "") + " " + c.n)].join(" | "), tem = e.dor || (e.cargas || []).some(c => c.dor) || dorTx(e.comentario);
+  const L = []; exDe(aid).forEach(e => { const t = trPorId(e.treino_id), txt = [e.dor ? e.dor_local || "" : "", ...(e.cargas || []).filter(c => c.dor || dorTx(c.o)).map(c => (c.dl || c.o || "") + " " + c.n)].join(" | "), tem = e.dor || (e.cargas || []).some(c => c.dor) || dorTx(e.comentario);
     if (!tem) return; const tx = nrm(txt + " " + (dorTx(e.comentario) ? e.comentario : "")), regs = DREG.filter(r => r[1].test(tx)).map(r => r[0]), lado = /esquerd/.test(tx) ? " esquerdo" : /direit/.test(tx) ? " direito" : "", ex = (e.cargas || []).filter(c => c.dor).map(c => c.n);
     L.push({ d: e.data, regs: regs.length ? regs : ["outra"], lado, t: t ? t.grupo : "Treino", ex, txt: e.dor_local || e.comentario || "" }) });
   return L.sort((x, y) => y.d.localeCompare(x.d));
@@ -5912,7 +5947,33 @@ if (/Android/i.test(navigator.userAgent)) document.documentElement.classList.add
 const REC = /type=recovery/.test(location.hash);
 try { sb.auth.onAuthStateChange(ev => { if (ev === "PASSWORD_RECOVERY" && !S.recov) { S.recov = true; setTimeout(() => go("senha"), 50) } }) } catch (e) { }
 const LS = { g: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, s: (k, v) => { try { localStorage.setItem(k, v) } catch (e) { } }, d: k => { try { localStorage.removeItem(k) } catch (e) { } } };
-const cacheSave = () => { if (S.role) LS.s("tk_cache", JSON.stringify({ role: S.role, D })) };
+// ===== cache local enxuto (2026.12.11-28 · etapa 1) =====
+// O cache serve para abrir o app na hora e para o modo offline. Agora:
+// · treinos feitos há mais de 60 dias ficam sem o detalhe das cargas (cargas/ajuste), que é o que mais pesa;
+// · no aparelho do personal, as anamneses dos alunos não são guardadas (dados sensíveis; voltam ao conectar);
+// · a gravação é agrupada e feita quando o aparelho está ocioso (não trava a tela), com gravação imediata ao sair do app.
+// A fila offline (tk_out) não é tocada aqui. O dono do cache continua sendo conferido em cacheBoot/offlineBoot.
+const CACHE_DIAS = 60, CACHE = { t: null, pend: false, kb: 0, ms: 0, n: 0, err: 0 };
+// nível 0: tudo (com cargas antigas removidas) · nível 1: treinos/água só dos últimos 180 dias · nível 2: últimos 60 dias
+function cacheEnxuto(nivel) {
+  const dia = n => ymdL(new Date(Date.now() - n * 864e5)), lim = dia(CACHE_DIAS), C = Object.assign({}, D);
+  if (Array.isArray(D.exec)) C.exec = D.exec.map(e => e && e.data && e.data < lim && (e.cargas || e.ajuste) ? Object.assign({}, e, { cargas: undefined, ajuste: undefined }) : e);
+  if (S.role === "pro") C.anam = [];
+  if (nivel) { const corte = dia(nivel === 1 ? 180 : 60); if (C.exec) C.exec = C.exec.filter(e => !e.data || e.data >= corte); if (Array.isArray(D.agua)) C.agua = D.agua.filter(x => !x.data || x.data >= corte); C.parcial = nivel }
+  return C;
+}
+const CACHE_MAX = 4.5e6; // caracteres; o limite do localStorage costuma ser ~5 MB
+function cacheGrava() {
+  CACHE.pend = false; if (!S.role) return; const t0 = performance.now(); let feito = false;
+  for (let nv = 0; nv <= 2 && !feito; nv++) {
+    try { const s = JSON.stringify({ role: S.role, uid: stMe(), v: 2, t: Date.now(), D: cacheEnxuto(nv) }); if (s.length > CACHE_MAX && nv < 2) continue; localStorage.setItem("tk_cache", s); CACHE.kb = Math.round(s.length / 1024); CACHE.nivel = nv; CACHE.n++; feito = true } catch (e) { }
+  }
+  if (!feito) { CACHE.err++; try { localStorage.removeItem("tk_cache") } catch (_) { } } // não coube: melhor sem cache do que cache velho
+  CACHE.ms = Math.round(performance.now() - t0);
+}
+const cacheSave = () => { if (!S.role || CACHE.pend) return; CACHE.pend = true; const f = () => { if (CACHE.pend) cacheGrava() }; if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 3000 }); else setTimeout(f, 800) };
+const cacheJa = () => { if (CACHE.pend) cacheGrava() };
+window.addEventListener("pagehide", cacheJa); document.addEventListener("visibilitychange", () => { if (document.hidden) cacheJa() });
 // ================= Realtime incremental (2026.12.11-26) =================
 // Antes: cada evento do Realtime chamava rtLater() → syncAll() → loadPro()/loadAluno() (recarga de ~35 consultas).
 // Agora: cada evento atualiza só o registro afetado em D. Quando algo não é seguro (evento com erro, aluno
@@ -5980,7 +6041,8 @@ function rtiRender() {
 function rtiSub() {
   try {
     const ch = sb.channel("tk-sync-" + (++RTI.tent)); RTI.ch = ch;
-    RT_TAB.forEach(t => ch.on("postgres_changes", { event: "*", schema: "public", table: t }, p => RTI.on ? rtiAplica(p) : rtLater()));
+    // 2026.12.11-28 · etapa 6: o aluno não assina "leads" (não carrega, não pode ler pela RLS e rtiAplica já ignorava)
+    RTI.role = S.role; RT_TAB.filter(t => !(S.role === "aluno" && t === "leads")).forEach(t => ch.on("postgres_changes", { event: "*", schema: "public", table: t }, p => RTI.on ? rtiAplica(p) : rtLater()));
     ch.subscribe(st => {
       const antes = RTI.st; RTI.st = st;
       if (st === "SUBSCRIBED") { RTI.ok = true; if (antes !== "init" && antes !== "SUBSCRIBED") rtiFallback("reconectou") } // pega o que passou enquanto estava fora
@@ -6024,8 +6086,8 @@ async function flushOut2(q) { const rest = []; let ok = 0;
   if (ok) { toast("✓ " + ok + " treino" + (ok > 1 ? "s" : "") + " enviado" + (ok > 1 ? "s" : "")); if (S.role === "aluno") { await loadAluno(); render() } }
 }
 let rtOn = false, tick = 0;
-async function refreshMsgs() {
-  if (!S.role || !navigator.onLine) return; const cheio = ["chat", "msgs"].includes(S.view) || !D.msg.length, mx = D.msg.reduce((m, x) => x.criado_em > m ? x.criado_em : m, ""); const r = cheio ? await sb.from("mensagens").select("*") : await sb.from("mensagens").select("*").gt("criado_em", mx); if (r.error) return; const L = cheio ? (r.data || []) : D.msg.concat((r.data || []).filter(x => !D.msg.some(y => y.id === x.id))), eu = S.role === "aluno" ? "aluno" : "personal", sig = L.length + ":" + L.filter(x => x.lida).length;
+async function refreshMsgs(Lx) { // 2026.12.11-28: Lx = lista já atualizada pelo Realtime (sem consulta)
+  if (!S.role || (!Lx && !navigator.onLine)) return; let L; if (Lx) L = Lx; else { const cheio = ["chat", "msgs"].includes(S.view) || !D.msg.length, mx = D.msg.reduce((m, x) => x.criado_em > m ? x.criado_em : m, ""); const r = cheio ? await sb.from("mensagens").select("*") : await sb.from("mensagens").select("*").gt("criado_em", mx); if (r.error) return; MSG.cons++; L = cheio ? (r.data || []) : D.msg.concat((r.data || []).filter(x => !D.msg.some(y => y.id === x.id))) } const eu = S.role === "aluno" ? "aluno" : "personal", sig = L.length + ":" + L.filter(x => x.lida).length;
   if (sig === D.msg.length + ":" + D.msg.filter(x => x.lida).length) return; const novos = L.filter(x => x.de !== eu && !D.msg.some(y => y.id === x.id)).length; D.msg = L;
   if (["chat", "msgs", "inicio", "aluno", "upd"].includes(S.view)) {
     const mt = $("#mt"), v = mt ? mt.value : "", foc = mt && document.activeElement === mt; render(); const m2 = $("#mt"); if (m2) { m2.value = v; if (foc) m2.focus() } if (S.view === "chat") window.scrollTo(0, document.body.scrollHeight)
@@ -6033,8 +6095,36 @@ async function refreshMsgs() {
   if (novos && S.view !== "chat") toast("💬 Nova mensagem");
   if (S.view === "chat") { const ids = L.filter(x => x.de !== eu && !x.lida).map(x => x.id); if (ids.length) sb.from("mensagens").update({ lida: true }).in("id", ids).then(() => { }) }
 }
-function subRealtime() { if (rtOn) return; rtOn = true; try { sb.channel("msgs").on("postgres_changes", { event: "*", schema: "public", table: "mensagens" }, () => refreshMsgs().catch(() => { })).subscribe() } catch (e) { } }
-setInterval(() => { if (!S.role || document.hidden || !navigator.onLine) return; tick++; if (S.view === "chat" || tick % 6 === 0) refreshMsgs().catch(() => { }); if (tick % 12 === 0 && outbox().length) flushOut().catch(() => { }) }, 5000);
+// ===== mensagens pelo Realtime (2026.12.11-28 · etapa 2) =====
+// Canal conectado: cada evento já traz a mensagem, que entra direto na lista (sem consulta); consulta de segurança a cada 5 min.
+// Canal fora do ar: volta ao comportamento antigo (5 s no chat, 30 s fora dele). Ao reconectar, busca o que passou.
+const MSG = { ok: false, st: "init", ev: 0, cons: 0, tent: 0, ch: null, hidAt: 0, lidas: new Set() };
+function msgAplica(p) {
+  try {
+    if (!p || (p.errors && p.errors.length)) return refreshMsgs().catch(() => { });
+    const nw = p.new || {}, od = p.old || {}; let L = D.msg.slice();
+    if (p.eventType === "DELETE") { if (!od.id) return refreshMsgs().catch(() => { }); L = L.filter(x => x.id !== od.id) }
+    else { if (!nw.id) return refreshMsgs().catch(() => { }); const i = L.findIndex(x => x.id === nw.id); if (i >= 0) L[i] = Object.assign({}, L[i], nw); else L.push(nw) }
+    MSG.ev++; refreshMsgs(L).catch(() => { });
+  } catch (e) { refreshMsgs().catch(() => { }) }
+}
+function msgMarcaLidas() { if (S.view !== "chat" || !navigator.onLine) return; const eu = S.role === "aluno" ? "aluno" : "personal", ids = D.msg.filter(x => x.de !== eu && !x.lida && !MSG.lidas.has(x.id)).map(x => x.id); if (!ids.length) return; ids.forEach(i => MSG.lidas.add(i)); sb.from("mensagens").update({ lida: true }).in("id", ids).then(() => { }) }
+function subRealtime() { if (rtOn) return; rtOn = true; msgSub() }
+function msgSub() {
+  try {
+    const ch = sb.channel("msgs" + (MSG.tent++ ? "-" + MSG.tent : "")); MSG.ch = ch;
+    ch.on("postgres_changes", { event: "*", schema: "public", table: "mensagens" }, msgAplica).subscribe(st => {
+      const antes = MSG.st; MSG.st = st;
+      if (st === "SUBSCRIBED") { MSG.ok = true; if (antes !== "init" && antes !== "SUBSCRIBED") refreshMsgs().catch(() => { }) } // recupera o que chegou enquanto estava fora
+      else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") { if (MSG.ch !== ch) return; MSG.ok = false; setTimeout(() => { if (MSG.ch !== ch) return; try { sb.removeChannel(ch) } catch (_) { } msgSub() }, Math.min(60000, 5000 * MSG.tent)) }
+    });
+  } catch (e) { MSG.ok = false }
+}
+setInterval(() => { if (!S.role || document.hidden || !navigator.onLine) return; tick++;
+  if (MSG.ok) { msgMarcaLidas(); if (tick % 60 === 0) refreshMsgs().catch(() => { }) } // segurança: a cada 5 min
+  else if (S.view === "chat" || tick % 6 === 0) refreshMsgs().catch(() => { }); // sem canal: como antes
+  if (tick % 12 === 0 && outbox().length) flushOut().catch(() => { }) }, 5000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) { MSG.hidAt = Date.now(); return } if (S.role && MSG.hidAt && Date.now() - MSG.hidAt > 60000) refreshMsgs().catch(() => { }); MSG.hidAt = 0 });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.role && outbox().length) flushOut().catch(() => { }) });
 window.addEventListener("online", () => { offBar(); flushOut().catch(() => { }); refreshMsgs().catch(() => { }) });
 window.addEventListener("offline", offBar);
@@ -6576,7 +6666,7 @@ async function A(act, t) {
     case "otp": { const em = val("em").toLowerCase(); if (!em) return toast("Digite seu e-mail"); const { error } = await sb.auth.signInWithOtp({ email: em }); if (error) return toast("Não foi possível enviar o código."); S.email = em; S.auth = "code"; return go("auth") }
     case "verify": { const { error } = await sb.auth.verifyOtp({ email: S.email, token: val("cd"), type: "email" }); if (error) return toast("Código inválido ou expirado."); return entrar() }
     case "sair": { const me = stMe(); if (me) { if (navigator.onLine) { try { await flushOut() } catch (_) { } } const q = outbox(), mine = q.filter(it => !it.uid || it.uid === me); if (mine.length) { if (!confirm(`Você tem ${mine.length} registro${mine.length > 1 ? "s" : ""} de treino ainda não enviado${mine.length > 1 ? "s" : ""}. Eles ficam guardados neste aparelho e são enviados quando você entrar de novo nesta conta. Sair mesmo assim?`)) return; LS.s("tk_out", JSON.stringify(q.map(it => it.uid ? it : Object.assign(it, { uid: me })))) } } }
-      LS.d("tk_swap"); S.tour = null; tourDraw(); document.querySelectorAll("#anivov,.motov,.novtoast").forEach(x => x.remove()); S.lg = null; S.amsg = []; S.aiPlan = null; LS.d("tk_cache"); LS.d("tk_run"); LS.d("tk_run_id"); await sb.auth.signOut(); D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agenda: [], videos: [], aval: [], anam: [], notif: [], premios: [], resg: [], bonus: [], pag: [], modelos: [], desaf: [], parc: [], msg: [], ativ: [], metas: [], humor: [], mural: [], reac: [], rank: [], agua: [], dieta: [], pers: null, aluno: null }; S.role = null; return go("boas");
+      LS.d("tk_swap"); S.tour = null; tourDraw(); document.querySelectorAll("#anivov,.motov,.novtoast").forEach(x => x.remove()); S.lg = null; S.amsg = []; S.aiPlan = null; CACHE.pend = false; LS.d("tk_cache"); LS.d("tk_run"); LS.d("tk_run_id"); await sb.auth.signOut(); D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agenda: [], videos: [], aval: [], anam: [], notif: [], premios: [], resg: [], bonus: [], pag: [], modelos: [], desaf: [], parc: [], msg: [], ativ: [], metas: [], humor: [], mural: [], reac: [], rank: [], agua: [], dieta: [], pers: null, aluno: null }; S.role = null; return go("boas");
     case "soon": return toast("Em breve: " + d.t);
     case "home": S.home = d.h; return render();
     case "rp": S.rp = +d.p; return render();
@@ -7147,7 +7237,7 @@ async function A(act, t) {
       if (S.excEnv) return; S.excEnv = 1; toast("Excluindo…");
       let msg = null; try { const { data, error } = await sb.functions.invoke("excluir-conta", { body: { confirmo: "EXCLUIR" } }); if (error) { try { msg = (await error.context.json()).error } catch (_) { msg = "Sem conexão. Tente de novo." } } else if (!data || !data.ok) msg = (data && data.error) || "Não consegui excluir agora." } catch (_) { msg = "Sem conexão. Tente de novo." }
       S.excEnv = 0; if (msg) return toast(msg);
-      try { LS.d("tk_last"); LS.d("tk_cache"); LS.d("tk_run"); LS.d("tk_run_id"); LS.d("tk_out") } catch (_) { }
+      try { CACHE.pend = false; LS.d("tk_last"); LS.d("tk_cache"); LS.d("tk_run"); LS.d("tk_run_id"); LS.d("tk_out") } catch (_) { }
       try { await sb.auth.signOut() } catch (_) { }
       alert("Sua conta foi excluída. Obrigado por ter usado o app."); location.replace(location.pathname); return;
     }
@@ -7176,7 +7266,7 @@ async function A(act, t) {
         S.swEnv = 0; if (eu === "p") { toast("Entre de novo com a conta de aluno."); return swModal() } return toast("Não consegui voltar. Entre de novo na conta de personal.");
       }
       const n = r.data.session; w[outro] = Object.assign({}, w[outro], { at: n.access_token, rt: n.refresh_token }); swSet(w);
-      try { LS.d("tk_cache"); LS.s("tk_last", JSON.stringify({ role: outro === "a" ? "aluno" : "pro", email: n.user.email })) } catch (_) { }
+      try { CACHE.pend = false; LS.d("tk_cache"); LS.s("tk_last", JSON.stringify({ role: outro === "a" ? "aluno" : "pro", email: n.user.email })) } catch (_) { }
       location.replace(location.pathname); return;
     }
     case "dzleg": S.dzleg = 1; return keep();
