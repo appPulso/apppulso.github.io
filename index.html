@@ -921,7 +921,9 @@ const DONO_ID = "c6e78c71-274b-43e7-9aaf-a644a9ea01f6", mpOk = p => !!(p && p.mp
 const dLoc = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const hoje = () => dLoc(new Date());
 const br = d => d ? d.slice(0, 10).split("-").reverse().join("/") : "";
-const dias = d => { const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((new Date(d + "T00:00:00") - t) / 864e5) };
+const DIAS = { z: 0, n: 0, m: new Map() };
+const dias = d => { const now = Date.now(); if (now >= DIAS.n || now < DIAS.z) { const t = new Date(); t.setHours(0, 0, 0, 0); DIAS.z = t.getTime(); const t2 = new Date(t); t2.setDate(t2.getDate() + 1); DIAS.n = t2.getTime() } // 2026.12.12-30
+  const k = d + ""; let v = DIAS.m.get(k); if (v === undefined) { if (DIAS.m.size > 20000) DIAS.m.clear(); v = new Date(k + "T00:00:00").getTime(); DIAS.m.set(k, v) } return Math.round((v - DIAS.z) / 864e5) };
 const ago = d => { const n = -dias(d.slice(0, 10)); return n <= 0 ? "hoje" : n === 1 ? "ontem" : "há " + n + " dias" };
 const METODOS = ["Normal", "Bi-set", "Tri-set", "Drop-set", "Rest-pause", "Pirâmide crescente", "Pirâmide decrescente", "Super-série", "Isometria", "Cluster", "FST-7"];
 const presc = e => [e.c ? "🎯 " + esc(e.c) + (/kg|%|rm/i.test(e.c) ? "" : " kg") : "", ...extraTxt(e), e.i ? "⏱ " + e.i + "s" : "", e.m && e.m !== "Normal" ? "⚡ " + esc(e.m) : "", e.k ? "🐢 " + esc(e.k) : ""].filter(Boolean).join(" · ");
@@ -938,7 +940,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.12-29";
+const VERSAO = "2026.12.12-30";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -988,20 +990,35 @@ function qBase(t) { const q = sb.from(t).select("*"), c = JAN[t]; if (!c) return
 // sem repetir (dedup por id) e depois reordenado por criado_em, quando existir, para manter a ordem de inclusão.
 // Com menos de 1.000 linhas o resultado é idêntico ao de antes. Nada de histórico é cortado.
 const PAG = 1000, PAG_INFO = {};
+// 2026.12.12-30 · paginação além de 1000 linhas (limite do servidor)
+// · tabelas com id: página 0 já ordenada por id (não é buscada duas vezes). O resto é lido por "id maior que o último"
+//   (keyset), dividido em 4 faixas do id (uuid aleatório → faixas do mesmo tamanho) lidas ao mesmo tempo.
+//   Inclusão ou exclusão no meio da leitura não desloca páginas (não pula nem repete linha); o que entra depois
+//   chega pelo Realtime, que fica em fila enquanto a carga completa roda.
+// · tabelas sem id (desafio_part, ranking): ordem pelas colunas da chave, uma página por vez.
+// · qualquer página com erro → devolve erro e nenhum dado (quem chama mantém os dados anteriores; nunca mostra
+//   histórico pela metade como se fosse completo).
+// · ordem final: por criado_em quando a tabela tem esse campo (igual para conta pequena e grande), senão pela chave.
+const QT_CHAVE = { desafio_part: ["desafio_id", "aluno_id"], ranking: ["aluno_id"] };
+const QT = { pags: 0, faixas: 0, err: 0 };
 async function qTudo(mk, nome) {
-  const r = await mk().range(0, PAG - 1); if (r.error || !Array.isArray(r.data) || r.data.length < PAG) return r;
-  const vistos = new Set(), all = [];
-  // 2026.12.12-29: páginas pedidas em lotes de 4 ao mesmo tempo (antes uma por vez). Mesma ordem por id, mesmo resultado;
-  // no máximo 3 pedidos a mais no fim (voltam vazios). Histórico continua completo.
-  const LOTE = 4; let fim = false;
-  for (let i = 0; i < 500000 && !fim; i += PAG * LOTE) {
-    const ps = await Promise.all(Array.from({ length: LOTE }, (_, j) => mk().order("id").range(i + j * PAG, i + j * PAG + PAG - 1)));
-    for (const p of ps) { if (p.error) return { data: r.data, error: p.error };
-      for (const x of p.data || []) if (!vistos.has(x.id)) { vistos.add(x.id); all.push(x) }
-      if (!p.data || p.data.length < PAG) { fim = true; break } }
+  const ch = QT_CHAVE[nome] || ["id"], ordena = q => ch.reduce((q2, c) => q2.order(c), q);
+  const fim = L => { if (L.length && L[0].criado_em !== undefined) L.sort((a, b) => String(a.criado_em || "").localeCompare(String(b.criado_em || "")) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0)); if (nome) PAG_INFO[nome] = L.length; return { data: L, error: null } };
+  const r = await ordena(mk()).range(0, PAG - 1); QT.pags++;
+  if (r.error || !Array.isArray(r.data)) return r.error ? { data: null, error: r.error } : r;
+  if (r.data.length < PAG) return fim(r.data.slice());
+  const all = r.data.slice(), vistos = new Set(), kk = x => ch.map(c => x[c]).join("|"); all.forEach(x => vistos.add(kk(x)));
+  const add = L => { for (const x of L) { const k = kk(x); if (!vistos.has(k)) { vistos.add(k); all.push(x) } } };
+  if (ch.length !== 1 || ch[0] !== "id" || typeof all[0].id !== "string") { // sem id texto: página a página pela ordem da chave
+    for (let i = PAG; i < 2000000; i += PAG) { const p = await ordena(mk()).range(i, i + PAG - 1); QT.pags++; if (p.error) { QT.err++; return { data: null, error: p.error } } add(p.data || []); if (!p.data || p.data.length < PAG) break }
+    return fim(all);
   }
-  if (all.length && all[0].criado_em !== undefined) all.sort((a, b) => String(a.criado_em || "").localeCompare(String(b.criado_em || "")));
-  if (nome) PAG_INFO[nome] = all.length; return { data: all, error: null };
+  const ult = all[all.length - 1].id, B = ["4", "8", "c"], fx = [];
+  { let de = ult, aberto = false; for (const b of B) { if (b > ult) { fx.push({ de, ate: b, gt: !aberto }); de = b; aberto = true } } fx.push({ de, ate: null, gt: !aberto }) }
+  QT.faixas += fx.length;
+  const leFaixa = async f => { let cur = f.de, gt = f.gt; for (let n = 0; n < 5000; n++) { let q = ordena(mk()); q = gt ? q.gt("id", cur) : q.gte("id", cur); if (f.ate) q = q.lt("id", f.ate); const p = await q.range(0, PAG - 1); QT.pags++; if (p.error) throw p.error; const L = p.data || []; add(L); if (L.length < PAG) return; cur = L[L.length - 1].id; gt = true } };
+  try { await Promise.all(fx.map(leFaixa)) } catch (e) { QT.err++; return { data: null, error: e } }
+  return fim(all);
 }
 function qJan(t) { return qTudo(() => qBase(t), t) }
 // 2026.12.12-29 · agrupamentos em memória reaproveitados (mesma regra do índice por aluno: troca do array,
@@ -2638,7 +2655,7 @@ function vDzVer() {
       h += (todos ? RR : RR.slice(0, RMX)).map((r, i) => dzLinha(d, r, i, me, pro && !fim)).join("");
       if (!todos) { const k = me ? RR.findIndex(r => r.a === me) : -1; if (k >= RMX) h += `<p class="sub" style="text-align:center;margin:6px 0">⋯</p>` + dzLinha(d, RR[k], k, me, pro && !fim); h += `<button class="lnk" data-a="dzrkall" data-id="${d.id}" style="display:block;margin:10px auto 0">Ver ranking completo (${RR.length})</button>` }
     }
-    if (pro && R0 && !fim) { const tot = R0.reduce((s, r) => s + (+r.tr || 0), 0), ok = R0.filter(r => +r.m >= d.meta).length, lim = ymdL(new Date(Date.now() - 4 * 864e5)), par = R0.filter(r => !r.ult || r.ult < lim); h += `</div><div class="card"><div class="kv"><span>Treinos no desafio</span><b>${tot}</b></div><div class="kv"><span>Bateram a meta</span><b>${ok} de ${R0.length}</b></div></div>`; if (par.length && d.inicio <= ymdL(new Date(Date.now() - 4 * 864e5))) h += `<div class="card" style="border-color:var(--bd)"><b>😴 ${par.length} parado${par.length > 1 ? "s" : ""} há 4 dias ou mais</b>${par.map(r => { const a = alunoById(r.a), w = a && (a.whatsapp || "").replace(/\D/g, ""); return `<div class="kv"><span>${esc(r.nome)}</span>${w ? `<a class="mini f" target="_blank" rel="noopener" href="https://wa.me/55${w.replace(/^55/, "")}?text=${encodeURIComponent(`Oi ${String(r.nome).split(" ")[0]}! Sentimos sua falta no desafio ${d.nome} 🔥 Bora voltar hoje? Cada treino conta!`)}">💬 WhatsApp</a>` : `<b>sem WhatsApp</b>`}</div>` }).join("")}</div>`; h += `<div>`; h += `<button class="btn" data-a="dzfechar">🏁 Encerrar e premiar</button>` }
+    if (pro && R0 && !fim) { const tot = R0.reduce((s, r) => s + (+r.tr || 0), 0), ok = R0.filter(r => +r.m >= d.meta).length, lim = ymdL(new Date(Date.now() - 4 * 864e5)), par = R0.filter(r => !r.ult || r.ult < lim); h += `</div><div class="card"><div class="kv"><span>Treinos no desafio</span><b>${tot}</b></div><div class="kv"><span>Bateram a meta</span><b>${ok} de ${R0.length}</b></div></div>`; if (par.length && d.inicio <= ymdL(new Date(Date.now() - 4 * 864e5))) h += `<div class="card" style="border-color:var(--bd)"><b>😴 ${par.length} parado${par.length > 1 ? "s" : ""} há 4 dias ou mais</b>${par.slice(0, S.dzparmax || 30).map(r => { const a = alunoById(r.a), w = a && (a.whatsapp || "").replace(/\D/g, ""); return `<div class="kv"><span>${esc(r.nome)}</span>${w ? `<a class="mini f" target="_blank" rel="noopener" href="https://wa.me/55${w.replace(/^55/, "")}?text=${encodeURIComponent(`Oi ${String(r.nome).split(" ")[0]}! Sentimos sua falta no desafio ${d.nome} 🔥 Bora voltar hoje? Cada treino conta!`)}">💬 WhatsApp</a>` : `<b>sem WhatsApp</b>`}</div>` }).join("")}${par.length > (S.dzparmax || 30) ? `<button class="lnk" data-a="dzparmais" style="display:block;margin:8px auto 0">Ver mais (${par.length - (S.dzparmax || 30)})</button>` : ""}</div>`; h += `<div>`; h += `<button class="btn" data-a="dzfechar">🏁 Encerrar e premiar</button>` }
   } else if (t2 === "mu") {
     dzMural(d.id); const P = DZP[d.id] || {}, myU = stMe();
     h += `<div class="dzcomp"><textarea id="dzpt2" rows="2" maxlength="600" placeholder="Escreva para o grupo…"></textarea><div class="row"><label class="mini" style="position:relative;overflow:hidden">📸 ${S.dzimg ? "Foto escolhida ✓" : "Foto"}<input type="file" accept="image/*" id="dzimg" style="position:absolute;inset:0;opacity:0"></label><button class="btn" style="margin:0;width:auto;padding:0 18px" data-a="dzpost">Enviar</button></div>${pro ? "" : (d.regras.post || {}).on ? `<small class="sub">Foto do treino vale ${M.ic} +${d.regras.post.v} (1 por dia)</small>` : ""}</div>`;
@@ -2743,9 +2760,20 @@ const naoLidas = id => grpAl("msg.al", D.msg, "aluno_id", id).filter(x => x.de =
 function vMsgs() {
   let h = `<button class="back" data-a="go" data-v="inicio">‹ Voltar</button><h1>Mensagens</h1><p class="sub">Converse com cada aluno sem sair do app.</p>`;
   if (!D.alunos.length) return h + `<p class="empty">Cadastre alunos para conversar.</p>`;
-  D.alunos.map(a => ({ a, l: msgsDe(a.id) })).sort((x, y) => (y.l.length ? y.l[y.l.length - 1].criado_em : "").localeCompare(x.l.length ? x.l[x.l.length - 1].criado_em : "")).forEach(r => { const u = naoLidas(r.a.id), u1 = r.l[r.l.length - 1]; h += `<button class="card stu" data-a="abrirchat" data-id="${r.a.id}"><div class="av">${esc(r.a.nome.charAt(0))}</div><div class="n"><b>${esc(r.a.nome)}</b><span>${u1 ? esc((u1.de === "personal" ? "Você: " : "") + u1.texto.slice(0, 40)) : "Iniciar conversa"}</span></div>${u ? `<span class="tag wn">${u} nova${u > 1 ? "s" : ""}</span>` : ""}</button>` });
+  // 2026.12.12-30: lista longa → 40 conversas por vez + "Ver mais"; busca por nome ou texto em TODAS as mensagens;
+  // contadores contam todas (não só as exibidas); a conversa aberta por último aparece mesmo fora das primeiras 40
+  const q = semAc((S.msgq || "").toLowerCase().trim()), Lt = D.alunos.map(a => ({ a, l: msgsDe(a.id) })).sort((x, y) => (y.l.length ? y.l[y.l.length - 1].criado_em : "").localeCompare(x.l.length ? x.l[x.l.length - 1].criado_em : ""));
+  const nNL = Lt.reduce((t, r) => t + (naoLidas(r.a.id) ? 1 : 0), 0), SV = S.msgqR && S.msgqR.q === (S.msgq || "").trim() ? S.msgqR.ids : null, LF = q ? Lt.filter(r => semAc(r.a.nome.toLowerCase()).includes(q) || (SV && SV.has(r.a.id)) || r.l.some(x => semAc(String(x.texto || "").toLowerCase()).includes(q))) : Lt, MX = S.msgmax || 40;
+  h += `<input id="msgq" type="search" placeholder="Buscar aluno ou mensagem" value="${esc(S.msgq || "")}" autocomplete="off" aria-label="Buscar aluno ou mensagem" style="margin:8px 0 4px"><p class="sub" style="margin:0 0 8px">${Lt.length} conversa${Lt.length > 1 ? "s" : ""}${nNL ? ` · ${nNL} com mensagem nova` : ""}${q ? ` · ${LF.length} encontrada${LF.length !== 1 ? "s" : ""}${q.length >= 3 && !SV ? " · buscando nas antigas…" : ""}` : ""}</p>`;
+  if (q && !LF.length) h += `<p class="empty">Nada encontrado para “${esc(S.msgq)}”.</p>`;
+  const vis = LF.slice(0, MX); if (S.sel && !vis.some(r => r.a.id === S.sel)) { const r = LF.find(r => r.a.id === S.sel); if (r) vis.push(r) }
+  vis.forEach(r => { const u = naoLidas(r.a.id), u1 = r.l[r.l.length - 1]; h += `<button class="card stu" data-a="abrirchat" data-id="${r.a.id}"><div class="av">${esc(r.a.nome.charAt(0))}</div><div class="n"><b>${esc(r.a.nome)}</b><span>${u1 ? esc((u1.de === "personal" ? "Você: " : "") + u1.texto.slice(0, 40)) : "Iniciar conversa"}</span></div>${u ? `<span class="tag wn">${u} nova${u > 1 ? "s" : ""}</span>` : ""}</button>` });
+  if (LF.length > MX) h += `<button class="lnk" data-a="msgmais" style="display:block;margin:10px auto">Ver mais (${LF.length - MX})</button>`;
   return h;
 }
+// busca de texto no servidor (todas as mensagens, inclusive antigas); só ids de alunos voltam para a lista
+async function msgBusca() { const q0 = (S.msgq || "").trim(); if (q0.length < 3 || !navigator.onLine || (S.msgqR && S.msgqR.q === q0)) return;
+  try { const r = await sb.from("mensagens").select("aluno_id").ilike("texto", "%" + q0.replace(/[%_\\]/g, "") + "%").limit(200); if (r.error || (S.msgq || "").trim() !== q0) return; S.msgqR = { q: q0, ids: new Set((r.data || []).map(x => x.aluno_id)) }; if (S.view === "msgs") keep() } catch (_) { } }
 function vChat() {
   const pro = S.role !== "aluno", a = pro ? alunoById(S.sel) : D.aluno; if (!a) return pro ? vMsgs() : vAluno();
   let h = `<button class="back" data-a="${pro ? "go" : "go"}" data-v="${pro ? "msgs" : "aluno"}">‹ Voltar</button><div class="exh"><h1>${pro ? esc(a.nome) : "Mensagens"}</h1><button class="mini" data-a="recarregar">Atualizar</button></div><div style="margin-top:10px">`;
@@ -4056,7 +4084,7 @@ function vRetencao() {
   let h = `<button class="back" data-a="go" data-v="inicio">‹ Voltar</button><h1>Retenção</h1><p class="sub">Engajamento, presença e faltas dos seus alunos</p>`;
   if (!tot) return h + `<p class="empty">Cadastre alunos para ver a retenção.</p>`;
   h += rtResumo() + `<button class="btn o" data-a="mmabrir" data-f="todos" style="margin:10px 0 4px">✉️ Mensagem para vários alunos</button>` + rtLista() + `<h2>Detalhes do período</h2><div class="chips">` + [7, 30, 90].map(n => `<button class="chip" data-a="rp" data-p="${n}" aria-pressed="${P === n}">${n} dias</button>`).join("") + `</div>`;
-  const ativos = D.alunos.filter(a => stat(a).ativo), inat = D.alunos.filter(a => !stat(a).ativo), pct = Math.round(ativos.length / tot * 100);
+  const stA = new Map(D.alunos.map(a => [a, stat(a).ativo])), ativos = D.alunos.filter(a => stA.get(a)), inat = D.alunos.filter(a => !stA.get(a)), pct = Math.round(ativos.length / tot * 100);
   const exP = D.exec.filter(e => e.data >= from), treinaram = new Set(exP.map(e => e.aluno_id)).size;
   const ag = D.agenda.filter(g => ymd(g.inicio) < hojeS && ymd(g.inicio) >= from).map(g => ({ al: g.aluno_id, d: ymd(g.inicio), ok: agOk(g) }));
   const pres = ag.filter(x => x.ok).length, falt = ag.length - pres, tp = ag.length ? Math.round(pres / ag.length * 100) : null;
@@ -4065,13 +4093,13 @@ function vRetencao() {
   const C = 2 * Math.PI * 40, da = C * ativos.length / tot;
   h += `<h2>Ativos e inativos</h2><div class="card donut"><svg viewBox="0 0 100 100" role="img" aria-label="Ativos ${ativos.length}, inativos ${inat.length}"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--bd)" stroke-width="14"/><circle cx="50" cy="50" r="40" fill="none" stroke="var(--ok)" stroke-width="14" stroke-dasharray="${da} ${C - da}" transform="rotate(-90 50 50)"/><text x="50" y="55" text-anchor="middle" style="font:700 18px system-ui;fill:var(--ink)">${pct}%</text></svg><div><b>${ativos.length} de ${tot}</b><p class="sub" style="margin:4px 0 0">alunos treinaram nos últimos 7 dias ou são novos</p><div class="leg"><span><i style="background:var(--ok)"></i>Ativos ${ativos.length}</span><span><i style="background:var(--bd)"></i>Inativos ${inat.length}</span></div></div></div>`;
   // semanas
-  const vT = [], vP = [], vF = [], vE = [], lb = [];
-  for (let i = 0; i < 8; i++) {
-    const e = (7 - i) * 7, dE = ymd(now - e * DAY), dS = ymd(now - (e + 6) * DAY), ex = D.exec.filter(x => x.data >= dS && x.data <= dE);
-    vT.push(ex.length); vE.push(Math.round(new Set(ex.map(x => x.aluno_id)).size / tot * 100)); lb.push(dS.slice(8) + "/" + dS.slice(5, 7));
-    const a = D.agenda.filter(g => ymd(g.inicio) < hojeS && ymd(g.inicio) >= dS && ymd(g.inicio) <= dE).map(agOk);
-    vP.push(a.filter(Boolean).length); vF.push(a.filter(x => !x).length);
-  }
+  // 2026.12.12-30: uma passada só pelos treinos e pela agenda, separando nas 8 semanas (mesmas faixas e regras de antes)
+  const vT = [], vP = [], vF = [], vE = [], lb = [], SEM = [];
+  for (let i = 0; i < 8; i++) { const e = (7 - i) * 7, dE = ymd(now - e * DAY), dS = ymd(now - (e + 6) * DAY); SEM.push({ dS, dE, n: 0, al: new Set(), p: 0, f: 0 }); lb.push(dS.slice(8) + "/" + dS.slice(5, 7)) }
+  const semDe = d => { if (!d) return null; for (const w of SEM) if (d >= w.dS && d <= w.dE) return w; return null };
+  for (const x of D.exec) { if (!x || !x.data || x.data < SEM[0].dS || x.data > SEM[7].dE) continue; const w = semDe(x.data); if (w) { w.n++; w.al.add(x.aluno_id) } }
+  for (const g of D.agenda) { const d = ymd(g.inicio); if (!(d < hojeS)) continue; const w = semDe(d); if (w) { if (agOk(g)) w.p++; else w.f++ } }
+  SEM.forEach(w => { vT.push(w.n); vE.push(Math.round(w.al.size / tot * 100)); vP.push(w.p); vF.push(w.f) });
   h += `<h2>Treinos por semana</h2><div class="card">${barras(vT, lb, "var(--ac)")}<p class="sub" style="margin:4px 0 0">Total de treinos concluídos pelos alunos, por semana.</p></div>`;
   h += `<h2>Engajamento semanal</h2><div class="card">${linhaPct(vE, lb)}<p class="sub" style="margin:4px 0 0">Percentual de alunos que treinaram pelo menos uma vez na semana.</p></div>`;
   h += `<h2>Presença e faltas</h2><div class="card">`;
@@ -4079,11 +4107,12 @@ function vRetencao() {
   else h += `<p class="empty" style="padding:8px 0">Ainda não há dados. Assim que os alunos tocarem em INICIAR TREINO no app, a presença aparece aqui sozinha.</p>`;
   h += `</div>`;
   // atenção
-  const dsem = a => { const s0 = stat(a); return s0.l ? s0.d : null };
-  const falt_de = a => ag.filter(x => x.al === a.id && !x.ok).length;
+  const DS = new Map(), dsem = a => { if (!DS.has(a)) { const s0 = stat(a); DS.set(a, s0.l ? s0.d : null) } return DS.get(a) };
+  const FA = new Map(); ag.forEach(x => { if (!x.ok) FA.set(x.al, (FA.get(x.al) || 0) + 1) }); const falt_de = a => FA.get(a.id) || 0;
   const lista = inat.slice().sort((a, b) => (dsem(b) ?? 999) - (dsem(a) ?? 999));
   // assíduos
-  const rank = D.alunos.map(a => ({ a, n: exP.filter(e => e.aluno_id === a.id).length })).filter(x => x.n).sort((x, y) => y.n - x.n).slice(0, 5), mxr = Math.max(1, ...rank.map(x => x.n));
+  const NE = new Map(); exP.forEach(e => NE.set(e.aluno_id, (NE.get(e.aluno_id) || 0) + 1));
+  const rank = D.alunos.map(a => ({ a, n: NE.get(a.id) || 0 })).filter(x => x.n).sort((x, y) => y.n - x.n).slice(0, 5), mxr = Math.max(1, ...rank.map(x => x.n));
   h += `<h2>Mais assíduos (${P} dias)</h2><div class="card">`;
   if (!rank.length) h += `<p class="empty" style="padding:8px 0">Nenhum treino registrado neste período.</p>`;
   rank.forEach(x => { h += `<div class="rk"><div class="av">${esc(x.a.nome.charAt(0))}</div><div class="n"><b>${esc(x.a.nome)}</b><div class="bar"><i style="width:${Math.round(x.n / mxr * 100)}%"></i></div></div><b>${x.n}</b></div>` });
@@ -5460,7 +5489,9 @@ function rtSit(a) {
   return sem4 >= 3 ? "eng" : "osc";
 }
 // métricas de um mês (ym = "2026-12")
-function rtMes(ym) {
+const RTM = { m: new Map(), t: null };
+function rtMes(ym) { if (RTM.m.has(ym)) return RTM.m.get(ym); const r = rtMes0(ym); RTM.m.set(ym, r); if (!RTM.t) RTM.t = setTimeout(() => { RTM.t = null; RTM.m.clear() }, 0); return r }
+function rtMes0(ym) {
   const ini = ym + "-01", fim = ym === hoje().slice(0, 7) ? hoje() : rtFimMes(ym);
   const base = D.alunos.filter(a => String(a.criado_em || "").slice(0, 10) <= fim);
   const dl = base.map(a => ({ a, L: rtDias(a) }));
@@ -5549,7 +5580,7 @@ AX.mmpula = () => { const m = S.mm; m.fi++; if (m.fi >= m.fila.length) m.fila = 
 document.addEventListener("change", ev => { const t = ev.target; if (!t || !t.dataset || !S.mm) return;
   if (t.dataset.mmsel) { const m = S.mm, vis = D.alunos.filter(x => m.f === "todos" || rtSit(x) === m.f).map(x => x.id), sel = new Set(m.sel || vis); t.checked ? sel.add(t.dataset.mmsel) : sel.delete(t.dataset.mmsel); m.sel = [...sel]; return keep() }
   if (t.dataset.mmvia) { S.mm.via = t.dataset.mmvia; S.mm.fila = null; return keep() } });
-document.addEventListener("input", ev => { const t = ev.target; if (!t) return; if (t.id === "mmt" && S.mm) { S.mm.txt = t.value; const p = t.parentNode.querySelector("p.sub"); const a = mmAlvo()[0]; if (p) p.textContent = "Prévia: " + (t.value || "…").replace(/\{nome\}/g, a ? a.nome.split(" ")[0] : "Ana") } if (t.id === "rtq") { S.rtq = t.value; clearTimeout(S.rtqT); S.rtqT = setTimeout(keep, 250) } });
+document.addEventListener("input", ev => { const t = ev.target; if (!t) return; if (t.id === "mmt" && S.mm) { S.mm.txt = t.value; const p = t.parentNode.querySelector("p.sub"); const a = mmAlvo()[0]; if (p) p.textContent = "Prévia: " + (t.value || "…").replace(/\{nome\}/g, a ? a.nome.split(" ")[0] : "Ana") } if (t.id === "rtq") { S.rtq = t.value; clearTimeout(S.rtqT); S.rtqT = setTimeout(keep, 250) } else if (t.id === "msgq") { S.msgq = t.value; S.msgmax = 40; clearTimeout(S.rtqT); S.rtqT = setTimeout(() => { keep(); msgBusca() }, 300) } });
 
 // ================= cofre, antes e depois, renovação, dores, hall da fama, resumo pós-treino =================
 const ymL = d => d.slice(0, 7), mesNm = ym => { const [y, m] = ym.split("-"); return MESES[+m - 1] + (y !== hoje().slice(0, 4) ? "/" + y.slice(2) : "") };
@@ -6083,7 +6114,10 @@ function avGraf(tit, sub, o) {
 // ===== diagnóstico interno (2026.12.12-29) =====
 // Só observa e guarda números na memória (não envia nada, não grava no banco). Tela: Perfil → toque na versão (personal).
 const DIAG = { ini: Date.now(), login: [], telas: {}, erros: [], lentas: [], qErr: [], nQ: 0, qMs: 0, syncErr: 0, outErr: 0 };
-function dgPush(a, x, n) { a.push(x); if (a.length > n) a.shift() }
+// 2026.12.12-30: cada lista guarda só os últimos eventos (limite), mas conta o total desde que o app abriu
+const DGT = new WeakMap();
+function dgPush(a, x, n) { DGT.set(a, (DGT.get(a) || 0) + 1); a.push(x); if (a.length > n) a.shift() }
+const dgTot = a => DGT.get(a) || 0;
 window.addEventListener("error", e => { try { dgPush(DIAG.erros, { t: Date.now(), m: String(e.message || "").slice(0, 160), l: String(e.filename || "").split("/").pop() + ":" + (e.lineno || "") }, 30) } catch (_) { } });
 window.addEventListener("unhandledrejection", e => { try { dgPush(DIAG.erros, { t: Date.now(), m: "promessa: " + String((e.reason && (e.reason.message || e.reason)) || "").slice(0, 160) }, 30) } catch (_) { } });
 { const _ce = console.error; console.error = function () { try { dgPush(DIAG.erros, { t: Date.now(), m: [...arguments].map(x => String((x && x.message) || x)).join(" ").slice(0, 160) }, 30) } catch (_) { } return _ce.apply(console, arguments) } }
@@ -6106,7 +6140,8 @@ function dgRelatorio() {
   const T = {}; Object.keys(DIAG.telas).forEach(v => { const x = DIAG.telas[v]; T[v] = { n: x.n, med: Math.round(x.tot / x.n), max: Math.round(x.max), ult: Math.round(x.ult) } });
   return { versao: VERSAO, perfil: S.role, quando: new Date().toISOString(), aberto_min: Math.round((Date.now() - DIAG.ini) / 6e4), aparelho: navigator.userAgent.slice(0, 120), online: navigator.onLine,
     dados: { alunos: (D.alunos || []).length, treinos_feitos: (D.exec || []).length, mensagens: (D.msg || []).length },
-    login: DIAG.login, telas: T, erros_js: DIAG.erros, consultas: { total: DIAG.nQ, media_ms: DIAG.nQ ? Math.round(DIAG.qMs / DIAG.nQ) : 0, lentas: DIAG.lentas, com_erro: DIAG.qErr, medindo: !!DIAG.qOn },
+    login: DIAG.login, login_amostras: dgTot(DIAG.login), telas: T, erros_total: dgTot(DIAG.erros), erros_js: DIAG.erros, erros_guardados: DIAG.erros.length,
+    consultas: { total: DIAG.nQ, amostras_media: DIAG.nQ, media_ms: DIAG.nQ ? Math.round(DIAG.qMs / DIAG.nQ) : 0, lentas_total: dgTot(DIAG.lentas), lentas: DIAG.lentas, com_erro_total: dgTot(DIAG.qErr), com_erro: DIAG.qErr, medindo: !!DIAG.qOn },
     sincronizacao: { falhas_carga: DIAG.syncErr, treinos_recusados: DIAG.outErr, fila_offline: outbox().length, cargas: RECON.cargas, mensagens_adiadas: RECON.pulMsg },
     reconexoes: { dados: RECON.reconRti, mensagens: RECON.reconMsg, esperas: RECON.esperas, canal_dados: RTI.st, canal_mensagens: MSG.st, recargas_seguranca: RTI.full, motivo: RTI.motivo },
     tempo_real: { eventos_dados: RTI.n, eventos_mensagens: MSG.ev, erros: RTI.err },
@@ -6117,16 +6152,16 @@ function vDiag() {
   if (S.role !== "pro") { setTimeout(() => go(S.role === "aluno" ? "aluno" : "inicio"), 0); return "" }
   const stx = x => x === "SUBSCRIBED" ? "conectado" : x === "init" ? "iniciando" : "fora do ar", r = dgRelatorio(), kv = (a, b) => `<div class="kv"><span>${a}</span><b>${b}</b></div>`, ms = n => n == null ? "—" : (n >= 1000 ? (n / 1000).toFixed(1).replace(".", ",") + " s" : n + " ms");
   let h = `<button class="back" data-a="go" data-v="perfil">‹ Voltar</button><h1>Diagnóstico</h1><p class="sub">Números do app neste aparelho desde que foi aberto. Nada é enviado.</p>`;
-  const lg = r.login[r.login.length - 1];
-  h += `<div class="card">${kv("Versão", esc(r.versao))}${kv("Último login", lg ? ms(lg.ms) + ` · ${lg.al} alunos` : "—")}${kv("Consultas", `${r.consultas.total} · média ${ms(r.consultas.media_ms)}`)}${kv("Consultas lentas (> 1,5 s)", r.consultas.lentas.length)}${kv("Consultas com erro", r.consultas.com_erro.length)}${kv("Erros do app", r.erros_js.length)}</div>`;
-  h += `<h2>Telas mais lentas</h2><div class="card">${Object.entries(r.telas).sort((a, b) => b[1].max - a[1].max).slice(0, 8).map(([v, x]) => kv(esc(v), `${ms(x.med)} · máx ${ms(x.max)} · ${x.n}×`)).join("") || `<p class="sub" style="margin:0">Sem dados ainda.</p>`}</div>`;
+  const lg = r.login[r.login.length - 1], tl = (t, g) => t ? `${t} no total${t > g ? ` · últimos ${g} guardados` : ""}` : "0";
+  h += `<div class="card">${kv("Versão", esc(r.versao))}${kv("Último login", lg ? ms(lg.ms) + ` · ${lg.al} alunos` : "—")}${kv("Consultas", `${r.consultas.total} · média ${ms(r.consultas.media_ms)}`)}${kv("Consultas lentas (> 1,5 s)", tl(r.consultas.lentas_total, r.consultas.lentas.length))}${kv("Consultas com erro", tl(r.consultas.com_erro_total, r.consultas.com_erro.length))}${kv("Erros do app", tl(r.erros_total, r.erros_guardados))}</div>`;
+  h += `<h2>Telas mais lentas</h2><div class="card">${Object.entries(r.telas).sort((a, b) => b[1].max - a[1].max).slice(0, 8).map(([v, x]) => kv(esc(v), `média ${ms(x.med)} · máx ${ms(x.max)} · ${x.n} amostra${x.n > 1 ? "s" : ""}`)).join("") || `<p class="sub" style="margin:0">Sem dados ainda.</p>`}</div>`;
   h += `<h2>Conexão e sincronização</h2><div class="card">${kv("Tempo real (dados)", stx(r.reconexoes.canal_dados) + ` · ${r.tempo_real.eventos_dados} eventos`)}${kv("Tempo real (mensagens)", stx(r.reconexoes.canal_mensagens) + ` · ${r.tempo_real.eventos_mensagens} eventos`)}${kv("Reconexões", `dados ${r.reconexoes.dados} · mensagens ${r.reconexoes.mensagens}`)}${kv("Recargas completas", r.sincronizacao.cargas)}${kv("Falhas de carga", r.sincronizacao.falhas_carga)}${kv("Fila offline", r.sincronizacao.fila_offline)}</div>`;
   h += `<h2>Cache</h2><div class="card">${kv("Onde", r.cache.loja === "idb" ? "IndexedDB (conta grande)" : "localStorage")}${kv("Tamanho", r.cache.kb != null ? r.cache.kb + " KB" + (r.cache.nivel ? ` · últimos ${r.cache.nivel === 1 ? 180 : 60} dias` : "") : "—")}${kv("Última gravação", ms(r.cache.ms_ultima) + ` · máx ${ms(r.cache.ms_max)}`)}${kv("Gravações", `${r.cache.gravacoes} · erros ${r.cache.erros}`)}</div>`;
   const I = S.dgI; h += `<h2>Conferência dos dados</h2><div class="card">`;
   if (!I) h += `<p class="sub" style="margin:0 0 8px">Procura registros repetidos, sem aluno, de outra conta e diferença para o cache.</p>`;
   else { const L = (o, f) => Object.keys(o).length ? Object.entries(o).map(([k, v]) => `${esc(k)}: ${f ? f(v) : v}`).join(" · ") : "nenhum ✓"; h += kv("Repetidos", L(I.rep)) + kv("Sem aluno", L(I.orf)) + kv("De outra conta", L(I.iso)) + kv("Cache", I.cache && I.cache.sem ? "sem cache" : I.cache && I.cache.erro ? "erro" : I.cache ? (I.cache.dono ? "" : "⚠ outro dono · ") + L(I.cache.dif, v => v[0] + " no cache / " + v[1] + " no app") + (I.cache.pend ? " (gravação pendente)" : "") : "—") }
   h += `<button class="mini f" style="margin-top:8px" data-a="dgcheca">Conferir agora</button></div>`;
-  if (r.erros_js.length) h += `<h2>Últimos erros</h2><div class="card">${r.erros_js.slice(-5).reverse().map(e => `<p class="sub" style="margin:0 0 6px">${new Date(e.t).toLocaleTimeString("pt-BR")} · ${esc(e.m)}</p>`).join("")}</div>`;
+  if (r.erros_js.length) h += `<h2>Últimos erros (${Math.min(5, r.erros_js.length)} de ${r.erros_total})</h2><div class="card">${r.erros_js.slice(-5).reverse().map(e => `<p class="sub" style="margin:0 0 6px">${new Date(e.t).toLocaleTimeString("pt-BR")} · ${esc(e.m)}</p>`).join("")}</div>`;
   return h + `<button class="btn" data-a="dgcopia">Copiar relatório completo</button>`;
 }
 // ===== cache local enxuto (2026.12.11-28 · etapa 1) =====
@@ -6145,24 +6180,30 @@ function cacheEnxuto(nivel) {
   return C;
 }
 const CACHE_MAX = 4.5e6; // caracteres; o limite do localStorage costuma ser ~5 MB
-// ===== cache incremental em partes (2026.12.12-29) =====
-// Antes: a cada alteração o app transformava TODOS os dados em texto e regravava ~4 MB (pausa de 0,3–0,8 s).
-// Agora: cada tabela vira uma parte (tk_cp_<tabela>) e os treinos feitos são divididos por mês (tk_cp_x_<AAAA-MM>).
-// Só as partes que mudaram são regravadas, em fatias quando o aparelho está ocioso. O índice (tk_cache, v:3) é
-// gravado por último e diz quais partes formam o cache, de quem é (uid) e a ordem dos treinos.
-// Cada parte também leva o uid: se não bater com o índice, o cache inteiro é ignorado (isolamento entre contas).
-// Ao esconder o app grava tudo de uma vez (pega alterações feitas direto nos objetos).
-const CP = { prev: {}, sz: {}, nivel: 0, uid: null, role: null, sujo: true, fila: null, loja: "ls", mem: null };
-// IndexedDB: usado só quando o cache não cabe no localStorage nem cortado em 60 dias. Guarda as mesmas partes (texto),
-// sem limite prático de tamanho. Na abertura do app as partes são lidas antes (cachePrep) e o resto continua igual.
+// ===== cache incremental em partes, por GERAÇÃO (2026.12.12-30) =====
+// Cada gravação cria uma geração nova (id próprio). Só as partes que mudaram são gravadas, em chaves NOVAS
+// (tk_cp_<geração>_<parte>); as partes da geração válida nunca são sobrescritas. Quando todas as partes novas
+// estão gravadas, o índice (tk_cache, v:4) é trocado de uma vez só — é o "commit". Só depois disso as chaves que
+// ficaram sem uso são apagadas. Se o app for fechado no meio, o índice antigo continua apontando para partes
+// antigas e inteiras; as partes novas soltas são apagadas na próxima gravação.
+// Cada parte guarda dono (uid), perfil, nome e geração; o índice guarda o tamanho de cada parte. Qualquer
+// diferença na leitura → cache inteiro ignorado (abre pela internet, como sem cache).
+// Contas que não cabem no localStorage usam o IndexedDB com a mesma regra (geração nova numa transação, índice
+// depois, limpeza por último), com uma gravação por vez.
+const CP = { prev: {}, nivel: 0, uid: null, role: null, sujo: true, fila: null, loja: "ls", mem: null, man: null, idbBusy: false, idbPend: false };
 const IDB = { db: null, err: 0 };
 function idbAbre() { return new Promise((ok, no) => { if (IDB.db) return ok(IDB.db); if (!window.indexedDB) return no(new Error("sem indexedDB")); const r = indexedDB.open("pulso_cache", 1); r.onupgradeneeded = () => r.result.createObjectStore("p"); r.onsuccess = () => { IDB.db = r.result; ok(IDB.db) }; r.onerror = () => no(r.error) }) }
 function idbGrava(M, tira) { return idbAbre().then(db => new Promise((ok, no) => { const tx = db.transaction("p", "readwrite"), st = tx.objectStore("p"); for (const k in M) st.put(M[k], k); (tira || []).forEach(k => st.delete(k)); tx.oncomplete = () => ok(); tx.onerror = tx.onabort = () => no(tx.error) })) }
 function idbLe(ks) { return idbAbre().then(db => new Promise((ok, no) => { const tx = db.transaction("p", "readonly"), st = tx.objectStore("p"), M = {}; ks.forEach(k => { const r = st.get(k); r.onsuccess = () => { M[k] = r.result } }); tx.oncomplete = () => ok(M); tx.onerror = () => no(tx.error) })) }
 function idbChaves() { return idbAbre().then(db => new Promise((ok, no) => { const r = db.transaction("p", "readonly").objectStore("p").getAllKeys(); r.onsuccess = () => ok(r.result || []); r.onerror = () => no(r.error) })) }
 function idbLimpa() { if (!window.indexedDB) return Promise.resolve(); return idbAbre().then(db => new Promise(ok => { const tx = db.transaction("p", "readwrite"); tx.objectStore("p").clear(); tx.oncomplete = tx.onerror = tx.onabort = () => ok() })).catch(() => { }) }
-// abertura do app: se o cache está no IndexedDB, carrega as partes para a memória (cacheLe continua síncrono)
-async function cachePrep() { try { const c = JSON.parse(LS.g("tk_cache") || "null"); if (!c || c.v !== 3 || c.loja !== "idb") return; const M = await idbLe(c.parts || []); CP.mem = { uid: c.uid, M } } catch (e) { CP.mem = null } }
+const cpGen = () => Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+const cpGenT = g => parseInt(String(g || "").split("-")[0], 36) || 0;
+function cpHash(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) } return (h >>> 0).toString(36) + "." + t.length }
+function cpMan() { try { const c = JSON.parse(LS.g("tk_cache") || "null"); return c && c.v === 4 ? c : null } catch (_) { return null } }
+const cpChaveLS = (g, k) => "tk_cp_" + g + "_" + k;
+// abertura do app: se o cache está no IndexedDB, carrega as partes da geração válida para a memória
+async function cachePrep() { try { const c = cpMan(); if (!c || c.loja !== "idb") return; const ks = Object.values(c.P || {}).map(p => p.k); const M = await idbLe(ks); CP.mem = { uid: c.uid, g: c.g, M } } catch (e) { CP.mem = null } }
 const CP_STRIP = new WeakMap();
 function cpStrip(e, lim) { if (!(e && e.data && e.data < lim && (e.cargas || e.ajuste))) return e; let c = CP_STRIP.get(e); if (!c) { c = Object.assign({}, e, { cargas: undefined, ajuste: undefined }); CP_STRIP.set(e, c) } return c }
 function cpPartes(nivel) {
@@ -6173,66 +6214,80 @@ function cpPartes(nivel) {
 }
 function cpMudou(k, v) { const p = CP.prev[k]; if (Array.isArray(v)) return !Array.isArray(p) || idxMudou(v, p); return p !== v || p === undefined }
 function cpSnap(k, v) { CP.prev[k] = Array.isArray(v) ? v.slice() : v }
-// monta a lista do que precisa gravar; tudo=true ignora a comparação (gravação completa)
-function cpPlano(tudo, forca) {
+// plano da próxima geração. tudo=true: transforma todas as partes em texto e só regrava as que mudaram de verdade (hash)
+function cpPlano(tudo) {
   const uid = stMe(); if (!uid) return null;
-  if (CP.uid !== uid || CP.role !== S.role) { CP.prev = {}; CP.sz = {}; tudo = true }
-  if (forca === "ls") CP.loja = "ls";
-  // já no IndexedDB: só testa voltar ao localStorage numa gravação completa (evita transformar tudo em texto a cada alteração)
-  const pulaLs = CP.loja === "idb" && !tudo;
-  for (let nv = CP.uid === uid && CP.loja === "ls" ? CP.nivel : 0; nv <= 2 && !pulaLs; nv++) {
-    const { P, xo } = cpPartes(nv), novos = {}; let total = 0; const mudouNivel = nv !== CP.nivel;
-    for (const k in P) { if (tudo || mudouNivel || cpMudou(k, P[k]) || CP.sz[k] == null) { const t = JSON.stringify({ u: uid, d: P[k] }); novos[k] = t; total += t.length } else total += CP.sz[k] }
-    if (total > CACHE_MAX && nv < 2) continue;
-    if (total > CACHE_MAX) break;
-    if (CP.loja === "idb") { CP.prev = {}; CP.sz = {}; return cpPlano(true, "ls") } // voltou a caber: sai do IndexedDB
-    return { uid, nv, P, xo, novos, total, loja: "ls" };
-  }
+  const M0 = cpMan(), base = M0 && M0.uid === uid && M0.role === S.role ? M0 : null, g = cpGen();
+  if (!base || CP.uid !== uid || CP.role !== S.role) { CP.prev = {}; if (!base) tudo = true }
+  const monta = (nv, loja) => { const { P, xo } = cpPartes(nv), novos = {}, H = {}, mud = !base || base.loja !== loja || (base.parcial || 0) !== nv; let total = 0;
+    for (const k in P) { const ant = base && base.P[k];
+      if (tudo || mud || !ant || cpMudou(k, P[k])) { const t = JSON.stringify({ u: uid, r: S.role, g, n: k, d: P[k] }), h = cpHash(t.slice(t.indexOf(',"n":'))); if (!mud && ant && ant.h === h) { total += ant.n; continue } novos[k] = t; H[k] = { h, n: t.length }; total += t.length }
+      else total += ant.n }
+    return { uid, role: S.role, g, nv, P, xo, novos, H, total, loja, base } };
+  if (!(CP.loja === "idb" && !tudo)) for (let nv = base && base.loja === "ls" ? (base.parcial || 0) : 0; nv <= 2; nv++) { const pl = monta(nv, "ls"); if (pl.total <= CACHE_MAX) return pl }
   if (!window.indexedDB || IDB.err > 2) return null;
-  { const { P, xo } = cpPartes(0), novos = {}, de = CP.loja !== "idb" || CP.nivel !== 0; let total = 0;
-    for (const k in P) { if (tudo || de || cpMudou(k, P[k]) || CP.sz[k] == null) { const t = JSON.stringify({ u: uid, d: P[k] }); novos[k] = t; total += t.length } else total += CP.sz[k] }
-    return { uid, nv: 0, P, xo, novos, total, loja: "idb" } }
+  return monta(0, "idb");
 }
-function cpManifesto(pl) { return JSON.stringify({ role: S.role, uid: pl.uid, v: 3, t: Date.now(), parcial: pl.nv || 0, parts: Object.keys(pl.P), xo: pl.xo, loja: pl.loja }) }
+function cpManifesto(pl) { const P = {}; for (const k in pl.P) P[k] = pl.novos[k] != null ? { k: pl.loja === "idb" ? pl.g + ":" + k : cpChaveLS(pl.g, k), g: pl.g, h: pl.H[k].h, n: pl.H[k].n } : pl.base.P[k];
+  return { v: 4, role: pl.role, uid: pl.uid, g: pl.g, t: Date.now(), parcial: pl.nv || 0, loja: pl.loja, xo: pl.xo, P } }
+// commit: troca o índice e só então apaga o que ficou sem uso
 function cpTermina(pl) {
-  localStorage.setItem("tk_cache", cpManifesto(pl));
-  Object.keys(localStorage).forEach(k => { if (k.startsWith("tk_cp_") && (pl.loja === "idb" || !(k.slice(6) in pl.P))) localStorage.removeItem(k) }); // partes que não fazem mais parte
-  if (pl.loja === "ls" && CP.loja === "idb") idbLimpa(); else if (pl.loja === "idb") idbChaves().then(ks => { const sobra = ks.filter(k => !(k in pl.P)); if (sobra.length) idbGrava({}, sobra) }).catch(() => { });
-  CP.loja = pl.loja;
-  for (const k in pl.P) cpSnap(k, pl.P[k]); CP.uid = pl.uid; CP.role = S.role; CP.nivel = pl.nv; CACHE.nivel = pl.nv; CACHE.kb = Math.round(pl.total / 1024); CACHE.n++;
+  const man = cpManifesto(pl), usa = new Set(Object.values(man.P).map(p => p.k));
+  localStorage.setItem("tk_cache", JSON.stringify(man)); CP.man = man;
+  Object.keys(localStorage).forEach(k => { if (k.startsWith("tk_cp_") && !usa.has(k)) localStorage.removeItem(k) });
+  if (pl.loja === "idb") { CP.mem = { uid: pl.uid, g: pl.g, M: Object.assign({}, CP.mem && CP.mem.uid === pl.uid ? CP.mem.M : {}) }; for (const k in pl.novos) CP.mem.M[man.P[k].k] = pl.novos[k]; for (const k of Object.keys(CP.mem.M)) if (!usa.has(k)) delete CP.mem.M[k] }
+  if (pl.loja === "ls" && CP.loja === "idb") idbLimpa();
+  else if (pl.loja === "idb") { const gt = cpGenT(pl.g); idbChaves().then(ks => { const sobra = ks.filter(k => !usa.has(k) && cpGenT(String(k).split(":")[0]) <= gt); if (sobra.length) return idbGrava({}, sobra) }).catch(() => { }) } // só gerações anteriores (outra aba pode estar gravando uma mais nova)
+  for (const k in pl.P) cpSnap(k, pl.P[k]); CP.uid = pl.uid; CP.role = pl.role; CP.nivel = pl.nv; CP.loja = pl.loja; CACHE.nivel = pl.nv; CACHE.kb = Math.round(pl.total / 1024); CACHE.n++; CACHE.g = pl.g;
 }
-function cpFalhou() { CACHE.err++; cacheLimpa() } // não coube: melhor sem cache do que cache velho
-function cacheLimpa() { CP.loja = "ls"; CP.mem = null; idbLimpa(); try { localStorage.removeItem("tk_cache"); Object.keys(localStorage).forEach(k => { if (k.startsWith("tk_cp_")) localStorage.removeItem(k) }) } catch (_) { } CP.prev = {}; CP.sz = {}; CP.uid = null; CP.fila = null }
-// gravação completa e na hora (sair do app / esconder): tudo de uma vez
+// limpa partes soltas no localStorage (sobras de gravação interrompida): tudo tk_cp_ que o índice atual não usa
+function cpSobras() { const c = cpMan(), usa = new Set(c ? Object.values(c.P || {}).map(p => p.k) : []), fila = CP.fila ? new Set(Object.keys(CP.fila.pl.novos).map(k => cpChaveLS(CP.fila.pl.g, k))) : null; Object.keys(localStorage).forEach(k => { if (k.startsWith("tk_cp_") && !usa.has(k) && !(fila && fila.has(k))) localStorage.removeItem(k) }) }
+function cpDesfaz(pl) { if (pl && pl.loja === "ls") for (const k in pl.novos) try { localStorage.removeItem(cpChaveLS(pl.g, k)) } catch (_) { } }
+function cpFalhou(pl) { CACHE.err++; cpDesfaz(pl); cacheLimpa() } // não coube: melhor sem cache do que cache velho
+function cacheLimpa() { CP.loja = "ls"; CP.mem = null; CP.man = null; idbLimpa(); try { localStorage.removeItem("tk_cache"); Object.keys(localStorage).forEach(k => { if (k.startsWith("tk_cp_")) localStorage.removeItem(k) }) } catch (_) { } CP.prev = {}; CP.uid = null; CP.fila = null }
+// gravação completa e na hora (sair do app / esconder)
 function cacheGrava(tudo) {
-  CACHE.pend = false; CP.fila = null; if (!S.role) return; const t0 = performance.now();
-  try { const pl = cpPlano(tudo !== false); if (!pl) { cpFalhou(); return } if (pl.loja === "idb") { cpIdb(pl); CP.sujo = false } else { for (const k in pl.novos) { localStorage.setItem("tk_cp_" + k, pl.novos[k]); CP.sz[k] = pl.novos[k].length } cpTermina(pl); CP.sujo = false } } catch (e) { cpFalhou() }
+  CACHE.pend = false; if (CP.fila) { cpDesfaz(CP.fila.pl); CP.fila = null } if (!S.role) return; const t0 = performance.now(); let pl = null;
+  try { cpSobras(); pl = cpPlano(tudo !== false); if (!pl) { cpFalhou(); return } if (pl.loja === "idb") { cpIdb(pl); CP.sujo = false } else { for (const k in pl.novos) localStorage.setItem(cpChaveLS(pl.g, k), pl.novos[k]); cpTermina(pl); CP.sujo = false } } catch (e) { cpFalhou(pl) }
   CACHE.ms = Math.round(performance.now() - t0); CACHE.msMax = Math.max(CACHE.msMax || 0, CACHE.ms);
 }
-// gravação incremental em fatias ociosas: só as partes que mudaram
+// gravação incremental em fatias ociosas: só as partes que mudaram, em chaves novas; commit no fim
 function cacheFatia(dl) {
   if (!S.role) { CACHE.pend = false; return }
   const t0 = performance.now();
   try {
-    if (!CP.fila) { const pl = cpPlano(false); if (!pl) { CACHE.pend = false; cpFalhou(); return } if (pl.loja === "idb") { CACHE.pend = false; cpIdb(pl); CACHE.ms = Math.round(performance.now() - t0); return } CP.fila = { pl, ks: Object.keys(pl.novos) } }
+    if (!CP.fila) { cpSobras(); const pl = cpPlano(false); if (!pl) { CACHE.pend = false; cpFalhou(); return } if (pl.loja === "idb") { CACHE.pend = false; cpIdb(pl); CACHE.ms = Math.round(performance.now() - t0); return } CP.fila = { pl, ks: Object.keys(pl.novos) } }
     const F = CP.fila;
-    while (F.ks.length) { const k = F.ks.shift(); localStorage.setItem("tk_cp_" + k, F.pl.novos[k]); CP.sz[k] = F.pl.novos[k].length; if (dl && dl.timeRemaining && dl.timeRemaining() < 4 && F.ks.length) break }
-    if (!F.ks.length) { cpTermina(F.pl); CP.fila = null; CACHE.pend = false; CACHE.inc = (CACHE.inc || 0) + 1 }
-  } catch (e) { CACHE.pend = false; cpFalhou() }
+    while (F.ks.length) { const k = F.ks.shift(); localStorage.setItem(cpChaveLS(F.pl.g, k), F.pl.novos[k]); if (dl && dl.timeRemaining && dl.timeRemaining() < 4 && F.ks.length) break }
+    if (!F.ks.length) { if (stMe() === F.pl.uid && S.role === F.pl.role) cpTermina(F.pl); else cpDesfaz(F.pl); CP.fila = null; CACHE.pend = false; CACHE.inc = (CACHE.inc || 0) + 1 }
+  } catch (e) { const pl = CP.fila && CP.fila.pl; CP.fila = null; CACHE.pend = false; cpFalhou(pl) }
   const ms = performance.now() - t0; CACHE.ms = Math.round(ms); CACHE.msMax = Math.max(CACHE.msMax || 0, CACHE.ms); CACHE.fat = (CACHE.fat || 0) + 1;
   if (CACHE.pend) cpAgenda();
 }
-function cpIdb(pl) { const M = {}; for (const k in pl.novos) M[k] = pl.novos[k]; CACHE.idbN = (CACHE.idbN || 0) + 1;
-  idbGrava(M).then(() => { for (const k in pl.novos) CP.sz[k] = pl.novos[k].length; if (stMe() === pl.uid) cpTermina(pl); CACHE.inc = (CACHE.inc || 0) + 1 }).catch(() => { IDB.err++; cpFalhou() }) }
+// IndexedDB: uma gravação por vez; a geração nova vai numa transação só; índice no localStorage depois
+function cpIdb(pl) {
+  if (CP.idbBusy) { CP.idbPend = true; return } CP.idbBusy = true; CACHE.idbN = (CACHE.idbN || 0) + 1;
+  const M = {}; for (const k in pl.novos) M[pl.g + ":" + k] = pl.novos[k];
+  const fim = () => { CP.idbBusy = false; if (CP.idbPend) { CP.idbPend = false; CP.sujo = true; cpAgendaIdb() } };
+  idbGrava(M).then(() => { if (stMe() === pl.uid && S.role === pl.role) { try { cpTermina(pl); CACHE.inc = (CACHE.inc || 0) + 1 } catch (e) { cpFalhou() } } else idbGrava({}, Object.keys(M)).catch(() => { }); fim() })
+    .catch(() => { IDB.err++; idbGrava({}, Object.keys(M)).catch(() => { }); cpFalhou(); fim() });
+}
+function cpAgendaIdb() { if (!CACHE.pend) { CACHE.pend = true; cpAgenda() } }
 function cpAgenda() { if (window.requestIdleCallback) requestIdleCallback(cacheFatia, { timeout: 3000 }); else setTimeout(cacheFatia, 800) }
-// leitura (abrir o app): índice v3 + partes, ou o formato antigo (v2, um só bloco)
+// leitura (abrir o app): índice v4 + partes da geração; aceita v3 (partes sem geração) e v2 (um só bloco)
 function cacheLe() {
-  const c = JSON.parse(LS.g("tk_cache") || "null"); if (!c) return null; if (c.v !== 3) return c.D ? c : null;
+  const c = JSON.parse(LS.g("tk_cache") || "null"); if (!c) return null; if (c.v !== 3 && c.v !== 4) return c.D ? c : null;
   const Dx = {}, X = {};
-  if (c.loja === "idb" && !(CP.mem && CP.mem.uid === c.uid)) return null;
-  for (const k of c.parts || []) { const p = JSON.parse((c.loja === "idb" ? CP.mem.M[k] : LS.g("tk_cp_" + k)) || "null"); if (!p || p.u !== c.uid) return null; if (k.startsWith("d_")) Dx[k.slice(2)] = p.d; else X[k] = p.d }
+  if (c.v === 4) {
+    if (c.loja === "idb" && !(CP.mem && CP.mem.uid === c.uid)) return null;
+    for (const k in c.P || {}) { const ref = c.P[k], raw = c.loja === "idb" ? CP.mem.M[ref.k] : LS.g(ref.k); if (!raw || raw.length !== ref.n) return null; const p = JSON.parse(raw);
+      if (!p || p.u !== c.uid || p.r !== c.role || p.n !== k || p.g !== ref.g) return null; if (k.startsWith("d_")) Dx[k.slice(2)] = p.d; else X[k] = p.d }
+  } else {
+    if (c.loja === "idb") return null; // formato antigo no IndexedDB: abre pela internet e regrava no formato novo
+    for (const k of c.parts || []) { const p = JSON.parse(LS.g("tk_cp_" + k) || "null"); if (!p || p.u !== c.uid) return null; if (k.startsWith("d_")) Dx[k.slice(2)] = p.d; else X[k] = p.d }
+  }
   const ex = []; for (const [m, n] of c.xo || []) { const L = X[m]; if (!L) return null; X[m + "#"] = X[m + "#"] || 0; for (let i = 0; i < n; i++) { const r = L[X[m + "#"]++]; if (r === undefined) return null; ex.push(r) } }
-  Dx.exec = ex; if (c.parcial) Dx.parcial = c.parcial; return { role: c.role, uid: c.uid, v: 3, t: c.t, D: Dx };
+  Dx.exec = ex; if (c.parcial) Dx.parcial = c.parcial; return { role: c.role, uid: c.uid, v: c.v, t: c.t, D: Dx };
 }
 const cacheSave = () => { CP.sujo = true; if (!S.role || CACHE.pend) return; CACHE.pend = true; cpAgenda() };
 const cacheJa = () => { if (CACHE.pend || CP.sujo) cacheGrava(true) }; // ao esconder/sair: completo e na hora
@@ -6383,28 +6438,51 @@ let rtOn = false, tick = 0;
 async function refreshMsgs(Lx) { // 2026.12.11-28: Lx = lista já atualizada pelo Realtime (sem consulta)
   if (!S.role || (!Lx && !navigator.onLine)) return;
   if (!Lx && RECON.agend && !rtBusy) { MSG.pend = true; RECON.pulMsg++; return } // 2026.12.12-29: a carga marcada já busca as mensagens
-  let L; if (Lx) L = Lx; else { const cheio = ["chat", "msgs"].includes(S.view) || !D.msg.length, mx = D.msg.reduce((m, x) => x.criado_em > m ? x.criado_em : m, ""); const r = cheio ? await sb.from("mensagens").select("*") : await sb.from("mensagens").select("*").gt("criado_em", mx); if (r.error) return; MSG.cons++; L = cheio ? (r.data || []) : D.msg.concat((r.data || []).filter(x => !D.msg.some(y => y.id === x.id))) } const eu = S.role === "aluno" ? "aluno" : "personal", sig = L.length + ":" + L.filter(x => x.lida).length;
-  if (sig === D.msg.length + ":" + D.msg.filter(x => x.lida).length) return; const novos = L.filter(x => x.de !== eu && !D.msg.some(y => y.id === x.id)).length; D.msg = L;
+  // 2026.12.12-30: uma consulta por vez; pedido no meio de outra é repetido no fim
+  if (!Lx && MSG.busy) { MSG.again = true; return }
+  let L, eu = S.role === "aluno" ? "aluno" : "personal";
+  if (Lx) L = Lx;
+  else {
+    MSG.busy = true; const t0 = Date.now(); MSG.janela = t0;
+    try {
+      const cheio = ["chat", "msgs"].includes(S.view) || !D.msg.length, mx = D.msg.reduce((m, x) => x.criado_em > m ? x.criado_em : m, "");
+      const r = cheio ? await sb.from("mensagens").select("*") : await sb.from("mensagens").select("*").gt("criado_em", mx); if (r.error) return; MSG.cons++;
+      const R0 = r.data || [];
+      if (cheio) { // eventos que chegaram enquanto a consulta rodava não podem sumir (nem voltar o que foi apagado)
+        const ids = new Set(R0.map(x => x.id)); L = R0.filter(x => !MSG.apagadas.has(x.id)).map(x => MSG.recentes.has(x.id) && MSG.recentes.get(x.id).t >= t0 ? Object.assign({}, x, MSG.recentes.get(x.id).m) : x);
+        MSG.recentes.forEach((v, id) => { if (v.t >= t0 && !ids.has(id) && !MSG.apagadas.has(id)) L.push(v.m) });
+      } else L = D.msg.concat(R0.filter(x => !D.msg.some(y => y.id === x.id) && !MSG.apagadas.has(x.id)));
+    } finally { MSG.busy = false; if (MSG.again) { MSG.again = false; setTimeout(() => refreshMsgs().catch(() => { }), 0) } }
+  }
+  { const vis = new Map(); L.forEach(x => vis.set(x.id, x)); if (vis.size !== L.length) L = [...vis.values()] } // sem duplicadas (fica a versão mais nova)
+  // compara conteúdo (não só quantidade e lidas): edição de texto também atualiza a tela
+  const antes = new Map(D.msg.map(x => [x.id, x])); let igual = antes.size === L.length;
+  if (igual) for (const x of L) { const y = antes.get(x.id); if (!y || (y !== x && JSON.stringify(y) !== JSON.stringify(x))) { igual = false; break } }
+  if (igual) return;
+  const novos = L.filter(x => x.de !== eu && !antes.has(x.id)).length; D.msg = L;
   if (["chat", "msgs", "inicio", "aluno", "upd"].includes(S.view)) {
     const mt = $("#mt"), v = mt ? mt.value : "", foc = mt && document.activeElement === mt; render(); const m2 = $("#mt"); if (m2) { m2.value = v; if (foc) m2.focus() } if (S.view === "chat") window.scrollTo(0, document.body.scrollHeight)
   }
   if (novos && S.view !== "chat") toast("💬 Nova mensagem");
-  if (S.view === "chat") { const ids = L.filter(x => x.de !== eu && !x.lida).map(x => x.id); if (ids.length) sb.from("mensagens").update({ lida: true }).in("id", ids).then(() => { }) }
+  if (S.view === "chat") msgMarcaLidas();
 }
 // ===== mensagens pelo Realtime (2026.12.11-28 · etapa 2) =====
 // Canal conectado: cada evento já traz a mensagem, que entra direto na lista (sem consulta); consulta de segurança a cada 5 min.
 // Canal fora do ar: volta ao comportamento antigo (5 s no chat, 30 s fora dele). Ao reconectar, busca o que passou.
-const MSG = { ok: false, st: "init", ev: 0, cons: 0, tent: 0, ch: null, hidAt: 0, lidas: new Set() };
+const MSG = { ok: false, st: "init", ev: 0, cons: 0, tent: 0, ch: null, hidAt: 0, lidas: new Set(), recentes: new Map(), apagadas: new Set(), busy: false, again: false, lidasErr: 0 };
 function msgAplica(p) {
   try {
     if (!p || (p.errors && p.errors.length)) return refreshMsgs().catch(() => { });
     const nw = p.new || {}, od = p.old || {}; let L = D.msg.slice();
-    if (p.eventType === "DELETE") { if (!od.id) return refreshMsgs().catch(() => { }); L = L.filter(x => x.id !== od.id) }
-    else { if (!nw.id) return refreshMsgs().catch(() => { }); const i = L.findIndex(x => x.id === nw.id); if (i >= 0) L[i] = Object.assign({}, L[i], nw); else L.push(nw) }
+    if (p.eventType === "DELETE") { if (!od.id) return refreshMsgs().catch(() => { }); MSG.apagadas.add(od.id); MSG.recentes.delete(od.id); L = L.filter(x => x.id !== od.id) }
+    else { if (!nw.id) return refreshMsgs().catch(() => { }); const i = L.findIndex(x => x.id === nw.id), m = i >= 0 ? Object.assign({}, L[i], nw) : nw; if (i >= 0) L[i] = m; else L.push(m); MSG.recentes.set(nw.id, { t: Date.now(), m }); if (MSG.recentes.size > 200) MSG.recentes.delete(MSG.recentes.keys().next().value) }
     MSG.ev++; refreshMsgs(L).catch(() => { });
   } catch (e) { refreshMsgs().catch(() => { }) }
 }
-function msgMarcaLidas() { if (S.view !== "chat" || !navigator.onLine) return; const eu = S.role === "aluno" ? "aluno" : "personal", ids = D.msg.filter(x => x.de !== eu && !x.lida && !MSG.lidas.has(x.id)).map(x => x.id); if (!ids.length) return; ids.forEach(i => MSG.lidas.add(i)); sb.from("mensagens").update({ lida: true }).in("id", ids).then(() => { }) }
+// marca como lidas: MSG.lidas = só as que estão sendo enviadas agora. Confirmou → marca na lista local; falhou → libera para tentar de novo
+function msgMarcaLidas() { if (S.view !== "chat" || !navigator.onLine) return; const eu = S.role === "aluno" ? "aluno" : "personal", ids = D.msg.filter(x => x.de !== eu && !x.lida && !MSG.lidas.has(x.id)).map(x => x.id); if (!ids.length) return; ids.forEach(i => MSG.lidas.add(i));
+  const solta = () => ids.forEach(i => MSG.lidas.delete(i));
+  Promise.resolve(sb.from("mensagens").update({ lida: true }).in("id", ids)).then(r => { solta(); if (r && r.error) { MSG.lidasErr++; return } const S0 = new Set(ids); if (D.msg.some(x => S0.has(x.id) && !x.lida)) D.msg = D.msg.map(x => S0.has(x.id) && !x.lida ? Object.assign({}, x, { lida: true }) : x) }, () => { solta(); MSG.lidasErr++ }) }
 function msgResub(ms) { clearTimeout(MSG.rsT); const ch = MSG.ch; MSG.rsT = setTimeout(() => { MSG.rsT = null; if (MSG.ch !== ch) return; try { sb.removeChannel(ch) } catch (_) { } msgSub() }, ms) }
 function subRealtime() { if (rtOn) return; rtOn = true; msgSub() }
 function msgSub() {
@@ -7573,6 +7651,8 @@ async function A(act, t) {
       location.replace(location.pathname); return;
     }
     case "dzleg": S.dzleg = 1; return keep();
+    case "msgmais": S.msgmax = (S.msgmax || 40) + 40; return keep();
+    case "dzparmais": S.dzparmax = (S.dzparmax || 30) + 30; return keep();
     case "avres": S.avId = d.id; return go("avres");
     case "dgcheca": S.dgI = dgIntegridade(); return keep();
     case "dgcopia": { const t = JSON.stringify(dgRelatorio(), null, 1); try { await navigator.clipboard.writeText(t); toast("Relatório copiado") } catch (e) { toast("Não deu para copiar neste aparelho.") } return }
