@@ -938,7 +938,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.11-28";
+const VERSAO = "2026.12.12-29";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -991,16 +991,31 @@ const PAG = 1000, PAG_INFO = {};
 async function qTudo(mk, nome) {
   const r = await mk().range(0, PAG - 1); if (r.error || !Array.isArray(r.data) || r.data.length < PAG) return r;
   const vistos = new Set(), all = [];
-  for (let i = 0; i < 500000; i += PAG) {
-    const p = await mk().order("id").range(i, i + PAG - 1); if (p.error) return { data: r.data, error: p.error };
-    for (const x of p.data || []) if (!vistos.has(x.id)) { vistos.add(x.id); all.push(x) }
-    if (!p.data || p.data.length < PAG) break;
+  // 2026.12.12-29: páginas pedidas em lotes de 4 ao mesmo tempo (antes uma por vez). Mesma ordem por id, mesmo resultado;
+  // no máximo 3 pedidos a mais no fim (voltam vazios). Histórico continua completo.
+  const LOTE = 4; let fim = false;
+  for (let i = 0; i < 500000 && !fim; i += PAG * LOTE) {
+    const ps = await Promise.all(Array.from({ length: LOTE }, (_, j) => mk().order("id").range(i + j * PAG, i + j * PAG + PAG - 1)));
+    for (const p of ps) { if (p.error) return { data: r.data, error: p.error };
+      for (const x of p.data || []) if (!vistos.has(x.id)) { vistos.add(x.id); all.push(x) }
+      if (!p.data || p.data.length < PAG) { fim = true; break } }
   }
   if (all.length && all[0].criado_em !== undefined) all.sort((a, b) => String(a.criado_em || "").localeCompare(String(b.criado_em || "")));
   if (nome) PAG_INFO[nome] = all.length; return { data: all, error: null };
 }
 function qJan(t) { return qTudo(() => qBase(t), t) }
-const alunoById = id => D.alunos.find(a => a.id === id);
+// 2026.12.12-29 · agrupamentos em memória reaproveitados (mesma regra do índice por aluno: troca do array,
+// tamanho diferente ou objeto trocado em alguma posição → refaz). Cada grupo guarda as linhas na ordem original.
+const GRP = new Map();
+function grp(nome, arr, campo) {
+  arr = arr || []; let g = GRP.get(nome);
+  if (!g) GRP.set(nome, g = { m: null, ref: null, src: null, ok: false, pend: false });
+  if (!(g.ok && g.src === arr && arr.length === g.ref.length) && (g.src !== arr || idxMudou(arr, g.ref))) { const m = new Map(); for (const r of arr) { const k = r[campo]; let l = m.get(k); if (!l) m.set(k, l = []); l.push(r) } g.m = m; g.ref = arr.slice(); g.src = arr }
+  g.ok = true; if (!g.pend) { g.pend = true; setTimeout(() => { g.pend = false; g.ok = false }, 0) }
+  return g.m;
+}
+const grpAl = (nome, arr, campo, k) => grp(nome, arr, campo).get(k) || [];
+const alunoById = id => { const l = grp("alunos.id", D.alunos, "id").get(id); return l ? l[0] : undefined }; // 1º com esse id, como no find
 const treinosDe = a => D.treinos.filter(t => t.aluno_id === a.id && !t.arquivado).sort((x, y) => perOrd(x) - perOrd(y) || x.ordem - y.ordem);
 const treinosArq = a => D.treinos.filter(t => t.aluno_id === a.id && t.arquivado).sort((x, y) => String(y.arquivado_em || "").localeCompare(String(x.arquivado_em || "")));
 const perAtivas = a => D.per.filter(p => p.aluno_id === a.id && (p.status || "ativa") === "ativa").sort((x, y) => String(x.criado_em || "").localeCompare(String(y.criado_em || "")));
@@ -1510,7 +1525,8 @@ function listaAval(l, edit) {
 const ESF = ["", "Muito leve", "Leve", "Moderado", "Pesado", "Muito pesado"];
 const dorTx = t => /(dor|incomod|desconforto|les[aã]o|machuc)/i.test(t || "") && !/\bsem (nenhuma )?dor/i.test(t || "");
 const temDor = e => !!e.dor || dorTx(e.comentario) || (e.cargas || []).some(c => dorTx(c.o));
-const fbAll = () => D.exec.filter(e => e.esforco || e.comentario || e.dor || (e.cargas || []).some(c => c.o)).sort((a, b) => (b.criado_em || b.data).localeCompare(a.criado_em || a.data));
+const FBM = { n: -1, v: null };
+const fbAll = () => { const I = idxExec(); if (FBM.n !== I.n || !FBM.v) { FBM.v = D.exec.filter(e => e.esforco || e.comentario || e.dor || (e.cargas || []).some(c => c.o)).sort((a, b) => (b.criado_em || b.data).localeCompare(a.criado_em || a.data)); FBM.n = I.n } return FBM.v.slice() }; // F4-1: memorizado
 // ---------- feed de atividade (personal) ----------
 // ---------- nutricionista ----------
 const NV = ["ninicio", "nfotos", "nperfil", "nficha", "naval", "navver", "ndieta", "ndiario", "receitas"];
@@ -2145,9 +2161,10 @@ function vBloq(b) {
 function vFeed() {
   const hj = hoje(), ont = dLoc(new Date(Date.now() - 864e5)), sem = dLoc(new Date(Date.now() - 6 * 864e5)), av = a => `<div class="av">${a && a.foto_path ? `<img src="${esc(marcaUrl(a.foto_path))}" alt="">` : esc(((a && a.nome) || "?").charAt(0))}</div>`, fx = n => String(n).replace(".", ",");
   const ev = [], F = S.ftf || "tudo", nm = a => esc(a.nome.split(" ")[0]);
-  D.exec.forEach(e => { const a = alunoById(e.aluno_id), t = trPorId(e.treino_id); if (!a) return; const dor = temDor(e), fb = !!(e.esforco || e.comentario);
-    ev.push({ k: "treino", fb, d: e.data, ts: e.criado_em || e.data, a, ic: "💪", t: `<b>${nm(a)}</b> treinou ${t ? esc(t.grupo) : "um treino"}`, sub: [e.duracao_seg ? Math.round(e.duracao_seg / 60) + " min" : "", e.volume ? Math.round(e.volume).toLocaleString("pt-BR") + " kg" : "", e.esforco ? "esforço " + e.esforco + "/5" : "", e.ajuste ? "⚙️ ajustou: " + e.ajuste.rot : ""].filter(Boolean).join(" · "), q: e.comentario, bad: dor ? ["bd", e.dor_local ? "dor: " + esc(e.dor_local) : "dor"] : e.esforco >= 5 ? ["wn", "muito pesado"] : null, nl: !e.lido && fb }) });
-  D.ativ.forEach(x => { const a = alunoById(x.aluno_id); if (a) ev.push({ k: "treino", d: x.data, ts: x.data, a, ic: "🏃", t: `<b>${nm(a)}</b> fez ${esc(x.tipo || "atividade")}`, sub: [x.minutos ? x.minutos + " min" : "", x.intensidade || ""].filter(Boolean).join(" · ") }) });
+  const c30f = dLoc(new Date(Date.now() - 29 * 864e5)); // 2026.12.12-29: o filtro final só mantém não lidos ou últimos 30 dias
+  D.exec.forEach(e => { if (String(e.data || "") < c30f && (e.lido || !(e.esforco || e.comentario))) return; const a = alunoById(e.aluno_id); if (!a) return; const fb = !!(e.esforco || e.comentario);
+    ev.push({ k: "treino", fb, d: e.data, ts: e.criado_em || e.data, a, ic: "💪", nl: !e.lido && fb, mk: () => { const t = trPorId(e.treino_id), dor = temDor(e); return { t: `<b>${nm(a)}</b> treinou ${t ? esc(t.grupo) : "um treino"}`, sub: [e.duracao_seg ? Math.round(e.duracao_seg / 60) + " min" : "", e.volume ? Math.round(e.volume).toLocaleString("pt-BR") + " kg" : "", e.esforco ? "esforço " + e.esforco + "/5" : "", e.ajuste ? "⚙️ ajustou: " + e.ajuste.rot : ""].filter(Boolean).join(" · "), q: e.comentario, bad: dor ? ["bd", e.dor_local ? "dor: " + esc(e.dor_local) : "dor"] : e.esforco >= 5 ? ["wn", "muito pesado"] : null } } }) }); // texto montado só para os itens exibidos
+  D.ativ.forEach(x => { if (String(x.data || "") < c30f) return; const a = alunoById(x.aluno_id); if (a) ev.push({ k: "treino", d: x.data, ts: x.data, a, ic: "🏃", t: `<b>${nm(a)}</b> fez ${esc(x.tipo || "atividade")}`, sub: [x.minutos ? x.minutos + " min" : "", x.intensidade || ""].filter(Boolean).join(" · ") }) });
   D.aval.forEach(x => { const a = alunoById(x.aluno_id); if (a) ev.push({ k: "aluno", d: (x.data || "").slice(0, 10), ts: x.data, a, ic: "📏", t: `<b>${nm(a)}</b> ${x.origem === "aluno" ? "registrou" : "fez"} avaliação`, sub: [x.peso ? fx(x.peso) + " kg" : "", x.gordura ? fx(x.gordura) + "% gordura" : ""].filter(Boolean).join(" · ") }) });
   (D.ck || []).forEach(x => { const a = alunoById(x.aluno_id); if (a) ev.push({ k: "aluno", d: (x.criado_em || x.semana).slice(0, 10), ts: x.criado_em || x.semana, a, ic: "📝", t: `<b>${nm(a)}</b> fez o check-in da semana`, sub: [x.peso != null ? fx(x.peso) + " kg" : "", x.dor >= 4 ? "dor forte" : ""].filter(Boolean).join(" · "), nl: !x.lido }) });
   (D.vex || []).forEach(x => { const a = alunoById(x.aluno_id); if (a) ev.push({ k: "aluno", d: x.criado_em.slice(0, 10), ts: x.criado_em, a, ic: "🎥", t: `<b>${nm(a)}</b> mandou vídeo de ${esc(x.exercicio)}`, sub: x.resposta ? "corrigido" : "aguardando sua correção", nl: !x.resposta }) });
@@ -2155,8 +2172,8 @@ function vFeed() {
   (D.dieta || []).forEach(x => { if (!x.nutri_id) return; const a = alunoById(x.aluno_id), n = nutriDe(x.nutri_id); if (a) ev.push({ k: "aluno", d: String(x.atualizado_em).slice(0, 10), ts: x.atualizado_em, a, ic: "🥗", t: `<b>${esc(n ? n.nome.split(" ")[0] : "Nutri")}</b> atualizou o plano de ${nm(a)}` }) });
   (D.anut || []).forEach(x => { if (!x.nutri_id) return; const a = alunoById(x.aluno_id), n = nutriDe(x.nutri_id); if (a) ev.push({ k: "aluno", d: x.data, ts: x.criado_em || x.data, a, ic: "📋", t: `<b>${esc(n ? n.nome.split(" ")[0] : "Nutri")}</b> fez a avaliação nutricional de ${nm(a)}` }) });
   (D.rfot || []).forEach(x => { const a = alunoById(x.aluno_id); if (a) ev.push({ k: "aluno", d: x.data, ts: x.criado_em || x.data, a, ic: "📷", t: `<b>${nm(a)}</b> mandou foto ${x.refeicao ? "do " + esc(String(x.refeicao).toLowerCase()) : "de uma refeição"}`, sub: x.status === "seguiu" ? "seguiu o plano" : x.status === "parcial" ? "seguiu em parte" : x.status === "fugiu" ? "fugiu do plano" : "", nl: !x.resposta && !x.reacao }) });
-  D.pag.forEach(x => { const a = alunoById(x.aluno_id); if (a) ev.push({ k: "pag", d: x.pago_em, ts: x.pago_em, a, ic: "💸", t: `<b>${nm(a)}</b> pagou ${money(+x.valor)}`, sub: [x.metodo === "pix" ? "Pix" : x.metodo === "cartao" ? "cartão" : "registrado por você", x.meses > 1 ? x.meses + " meses" : x.meses === 0 ? "treino de teste" : "mensal"].join(" · ") }) });
-  D.alunos.forEach(a => ev.push({ k: "aluno", d: (a.criado_em || "").slice(0, 10), ts: a.criado_em, a, ic: "👋", t: `<b>${nm(a)}</b> entrou na sua lista de alunos` }));
+  D.pag.forEach(x => { if (String(x.pago_em || "") < c30f) return; const a = alunoById(x.aluno_id); if (a) ev.push({ k: "pag", d: x.pago_em, ts: x.pago_em, a, ic: "💸", t: `<b>${nm(a)}</b> pagou ${money(+x.valor)}`, sub: [x.metodo === "pix" ? "Pix" : x.metodo === "cartao" ? "cartão" : "registrado por você", x.meses > 1 ? x.meses + " meses" : x.meses === 0 ? "treino de teste" : "mensal"].join(" · ") }) });
+  D.alunos.forEach(a => String((a.criado_em || "").slice(0, 10)) >= c30f && ev.push({ k: "aluno", d: (a.criado_em || "").slice(0, 10), ts: a.criado_em, a, ic: "👋", t: `<b>${nm(a)}</b> entrou na sua lista de alunos` }));
   ev.sort((x, y) => String(y.ts).localeCompare(String(x.ts)));
   const c30 = dLoc(new Date(Date.now() - 29 * 864e5)), clr = LS.g("tk_fdclr_" + D.me.id) || "";
   { const keepEv = ev.filter(x => x.nl || (String(x.d || "") >= c30 && (!clr || String(x.ts || "") > clr))); ev.length = 0; keepEv.forEach(x => ev.push(x)) }
@@ -2169,7 +2186,7 @@ function vFeed() {
   if (!L.length) return h + (clr && F === "tudo" ? `<p class="empty">Tudo limpo ✨ As novas atividades aparecem aqui na hora.</p>` + rodape : "") + (clr && F === "tudo" ? "" : `<p class="empty">${F === "tudo" ? "Ainda não tem atividade. Quando seus alunos treinarem, aparece aqui na hora." : "Nada aqui por enquanto."}</p>`);
   const mx = S.fdmax || 40, rot = d => d === hj ? "Hoje" : d === ont ? "Ontem" : cap(new Date(d + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" }));
   let ult = null;
-  L.slice(0, mx).forEach(x => {
+  L.slice(0, mx).forEach(x => { if (x.mk) { Object.assign(x, x.mk()); x.mk = null }
     if (x.d !== ult) { h += `<div class="fdd">${rot(x.d)}</div>`; ult = x.d }
     const hr = String(x.ts || "").length > 10 ? new Date(x.ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
     h += `<button class="fdr" data-a="aluno" data-id="${x.a.id}">${av(x.a)}<span class="fdt"><b>${x.ic} ${x.t}${x.bad ? ` <i class="fbd ${x.bad[0]}">${x.bad[1]}</i>` : ""}</b>${x.sub ? `<small>${x.sub}</small>` : ""}${x.q ? `<q>${esc(x.q)}</q>` : ""}</span><span class="fdh">${hr}${x.nl ? `<i class="fdot" aria-label="novo"></i>` : ""}</span></button>`;
@@ -2399,7 +2416,7 @@ const NIVEIS = [["Bronze", 0], ["Prata", 300], ["Ouro", 800], ["Black", 1500]];
 const PREMIOS_SUG = [["Avaliação física grátis", 150], ["Aula extra", 250], ["R$ 20 de desconto na mensalidade", 400], ["Camiseta do seu personal", 800]];
 const wkOf = ds => { const d = new Date(ds + "T00:00:00"); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") };
 function pontosDe(a) {
-  const ex = exDe(a.id), it = [], nT = Math.max(1, D.treinos.filter(t => t.aluno_id === a.id).length);
+  const ex = exDe(a.id), it = [], nT = Math.max(1, grpAl("treinos.al", D.treinos, "aluno_id", a.id).length);
   if (ex.length) it.push({ t: "Treinos concluídos", n: ex.length, p: ex.length * 10 });
   const W = {}; ex.forEach(e => { const k = wkOf(e.data); W[k] = (W[k] || 0) + 1 });
   const ks = Object.keys(W).sort(), comp = ks.filter(k => W[k] >= nT).length;
@@ -2409,10 +2426,10 @@ function pontosDe(a) {
   if (seq) it.push({ t: "Sequência de 4 semanas", n: seq, p: seq * 50 });
   const nat = atDe(a.id).length; if (nat) it.push({ t: "Atividades livres", n: nat, p: nat * 10 });
   if (anamDe(a.id)) it.push({ t: "Anamnese preenchida", n: 1, p: 15 });
-  const av = D.aval.filter(x => x.aluno_id === a.id).length; if (av) it.push({ t: "Avaliações físicas", n: av, p: av * 15 });
+  const av = grpAl("aval.al", D.aval, "aluno_id", a.id).length; if (av) it.push({ t: "Avaliações físicas", n: av, p: av * 15 });
   D.desaf.forEach(d => { if (d.regras) return; if (desProg(d, a.id) >= d.meta) it.push({ t: "Desafio: " + d.nome, n: 1, p: +d.pontos }) });
-  D.bonus.filter(x => x.aluno_id === a.id).forEach(b => it.push({ t: b.motivo || "Bônus do personal", n: 1, p: +b.pontos }));
-  const total = it.reduce((s, x) => s + x.p, 0), gasto = D.resg.filter(r => r.aluno_id === a.id).reduce((s, r) => s + (+r.custo), 0);
+  grpAl("bonus.al", D.bonus, "aluno_id", a.id).forEach(b => it.push({ t: b.motivo || "Bônus do personal", n: 1, p: +b.pontos }));
+  const total = it.reduce((s, x) => s + x.p, 0), gasto = grpAl("resg.al", D.resg, "aluno_id", a.id).reduce((s, r) => s + (+r.custo), 0);
   let ni = 0; NIVEIS.forEach((n, i) => { if (total >= n[1]) ni = i });
   return { it, total, gasto, saldo: total - gasto, ni, nivel: NIVEIS[ni][0], prox: NIVEIS[ni + 1] || null };
 }
@@ -2617,7 +2634,9 @@ function vDzVer() {
     else if (!RR.length) h += `<p class="sub">${pro ? "Ninguém entrou ainda." : "Ninguém entrou ainda. Seja o primeiro!"}</p>`;
     else {
       if (d.modo === "equipes") { const eq = [1, 2].map(n => RR.filter(r => r.eq === n).reduce((s, r) => s + (+r.ch || 0), 0)), nm = d.equipes || ["🔥 Fogo", "🧊 Gelo"], meu = (RR.find(r => r.a === me) || {}).eq; h += `<div class="dteam">${[0, 1].map(i => `<div class="${eq[i] >= eq[1 - i] && eq[i] > 0 ? "lead" : ""}"><small>${esc(nm[i])}</small><b>${dzK(eq[i])}</b><small>${RR.filter(r => r.eq === i + 1).length} alunos</small></div>`).join("")}</div>${meu ? `<p class="sub" style="margin:-4px 0 8px">Você está no ${esc(nm[meu - 1])}. Cada ${M.ic} seu soma para o time.</p>` : ""}` }
-      h += RR.map((r, i) => dzLinha(d, r, i, me, pro && !fim)).join("");
+      const RMX = 50, todos = S.dzrkall === d.id || RR.length <= RMX + 10; // 2026.12.12-29: lista longa → primeiros 50 + "ver todos"
+      h += (todos ? RR : RR.slice(0, RMX)).map((r, i) => dzLinha(d, r, i, me, pro && !fim)).join("");
+      if (!todos) { const k = me ? RR.findIndex(r => r.a === me) : -1; if (k >= RMX) h += `<p class="sub" style="text-align:center;margin:6px 0">⋯</p>` + dzLinha(d, RR[k], k, me, pro && !fim); h += `<button class="lnk" data-a="dzrkall" data-id="${d.id}" style="display:block;margin:10px auto 0">Ver ranking completo (${RR.length})</button>` }
     }
     if (pro && R0 && !fim) { const tot = R0.reduce((s, r) => s + (+r.tr || 0), 0), ok = R0.filter(r => +r.m >= d.meta).length, lim = ymdL(new Date(Date.now() - 4 * 864e5)), par = R0.filter(r => !r.ult || r.ult < lim); h += `</div><div class="card"><div class="kv"><span>Treinos no desafio</span><b>${tot}</b></div><div class="kv"><span>Bateram a meta</span><b>${ok} de ${R0.length}</b></div></div>`; if (par.length && d.inicio <= ymdL(new Date(Date.now() - 4 * 864e5))) h += `<div class="card" style="border-color:var(--bd)"><b>😴 ${par.length} parado${par.length > 1 ? "s" : ""} há 4 dias ou mais</b>${par.map(r => { const a = alunoById(r.a), w = a && (a.whatsapp || "").replace(/\D/g, ""); return `<div class="kv"><span>${esc(r.nome)}</span>${w ? `<a class="mini f" target="_blank" rel="noopener" href="https://wa.me/55${w.replace(/^55/, "")}?text=${encodeURIComponent(`Oi ${String(r.nome).split(" ")[0]}! Sentimos sua falta no desafio ${d.nome} 🔥 Bora voltar hoje? Cada treino conta!`)}">💬 WhatsApp</a>` : `<b>sem WhatsApp</b>`}</div>` }).join("")}</div>`; h += `<div>`; h += `<button class="btn" data-a="dzfechar">🏁 Encerrar e premiar</button>` }
   } else if (t2 === "mu") {
@@ -2682,7 +2701,7 @@ function swModal() {
   document.body.appendChild(d); setTimeout(() => { const i = document.getElementById("swem"); if (i) i.focus() }, 50);
 }
 
-const desProg = (d, aid) => D.exec.filter(e => e.aluno_id === aid && e.data >= d.inicio && e.data <= d.fim).length;
+const desProg = (d, aid) => { let n = 0; for (const e of (idxExec().ex.get(aid) || [])) if (e.data >= d.inicio && e.data <= d.fim) n++; return n };
 function vDesafios() {
   const pro = S.role !== "aluno";
   let h = `<button class="back" data-a="go" data-v="${pro ? "inicio" : "aluno"}">‹ Voltar</button><h1>Desafios</h1><p class="sub">${pro ? "Crie metas de treino com pontos de bônus para os alunos." : "Cumpra a meta e ganhe pontos de bônus."}</p>`;
@@ -2695,7 +2714,9 @@ function vDesafios() {
   LEG.slice().sort((a, b) => b.fim.localeCompare(a.fim)).forEach(d => {
     const left = dias(d.fim), at = left >= 0;
     h += `<div class="card"><div class="exh"><b>${esc(d.nome)}</b><span class="tag ${at ? "ok" : "wn"}">${at ? (left === 0 ? "Termina hoje" : left + " dias restantes") : "Encerrado"}</span></div><p class="sub" style="margin:6px 0 10px">Meta: ${d.meta} treinos · ${br(d.inicio)} a ${br(d.fim)} · +${d.pontos} pontos</p>`;
-    (pro ? D.alunos : [D.aluno]).filter(Boolean).map(a => ({ a, n: desProg(d, a.id) })).sort((x, y) => y.n - x.n).forEach(r => { h += `<div style="margin-top:8px"><div class="exh"><span style="color:var(--ink)">${pro ? esc(r.a.nome) : "Seu progresso"}</span><span>${r.n}/${d.meta}${r.n >= d.meta ? " ✓" : ""}</span></div><div class="bar"><i style="width:${Math.min(100, Math.round(r.n / d.meta * 100))}%"></i></div></div>` });
+    const LR = (pro ? D.alunos : [D.aluno]).filter(Boolean).map(a => ({ a, n: desProg(d, a.id) })).sort((x, y) => y.n - x.n), LMX = 30, ltodos = !pro || LR.length <= LMX + 10 || (S.dzlegall || {})[d.id]; // 2026.12.12-29
+    (ltodos ? LR : LR.slice(0, LMX)).forEach(r => { h += `<div style="margin-top:8px"><div class="exh"><span style="color:var(--ink)">${pro ? esc(r.a.nome) : "Seu progresso"}</span><span>${r.n}/${d.meta}${r.n >= d.meta ? " ✓" : ""}</span></div><div class="bar"><i style="width:${Math.min(100, Math.round(r.n / d.meta * 100))}%"></i></div></div>` });
+    if (!ltodos) h += `<button class="lnk" data-a="dzlegall" data-id="${d.id}" style="display:block;margin:10px auto 0">Ver todos (${LR.length})</button>`;
     if (pro) h += `<button class="mini" style="margin-top:12px" data-a="deldesafio" data-id="${d.id}">Excluir desafio</button>`;
     h += `</div>`;
   });
@@ -2717,8 +2738,8 @@ function vParceiros() {
 
 // ---------- mensagens ----------
 const hora = iso => { const d = new Date(iso), t = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " " + t };
-const msgsDe = id => D.msg.filter(x => x.aluno_id === id).sort((x, y) => x.criado_em.localeCompare(y.criado_em));
-const naoLidas = id => D.msg.filter(x => x.aluno_id === id && x.de === "aluno" && !x.lida).length;
+const msgsDe = id => grpAl("msg.al", D.msg, "aluno_id", id).slice().sort((x, y) => x.criado_em.localeCompare(y.criado_em));
+const naoLidas = id => grpAl("msg.al", D.msg, "aluno_id", id).filter(x => x.de === "aluno" && !x.lida).length;
 function vMsgs() {
   let h = `<button class="back" data-a="go" data-v="inicio">‹ Voltar</button><h1>Mensagens</h1><p class="sub">Converse com cada aluno sem sair do app.</p>`;
   if (!D.alunos.length) return h + `<p class="empty">Cadastre alunos para conversar.</p>`;
@@ -3029,7 +3050,7 @@ function vIndicCfg() {
 // ---------- mural e ranking ----------
 const first2 = n => { const p = n.split(" "); return p[0] + (p[1] ? " " + p[1][0] + "." : "") };
 function sugestoes() {
-  const S2 = [], has = k => D.mural.some(x => x.chave === k);
+  const S2 = [], CH = new Set(D.mural.map(x => x.chave)), has = k => CH.has(k);
   D.alunos.forEach(a => {
     const f = a.nome.split(" ")[0], n = exDe(a.id).length, mk = [200, 100, 50, 25, 10].find(m => n >= m);
     if (mk) S2.push({ k: `treinos-${mk}-${a.id}`, a, ty: "treinos", t: `${f} chegou a ${mk} treinos concluídos! 💪` });
@@ -3043,7 +3064,9 @@ function vMural() {
   const pro = S.role !== "aluno"; let h = `<button class="back" data-a="go" data-v="${pro ? "inicio" : "perfil"}">‹ Voltar</button><h1>Mural da turma</h1><p class="sub">${pro ? "Celebre as conquistas dos alunos. Eles podem parabenizar uns aos outros." : "Conquistas da turma. Mande um parabéns!"}</p>`;
   const L = D.mural.slice().sort((a, b) => b.criado_em.localeCompare(a.criado_em));
   if (!L.length) h += `<p class="empty">Nenhuma conquista publicada ainda.</p>`;
-  L.forEach(x => { const rs = D.reac.filter(r => r.post_id === x.id), eu = !pro && D.aluno && rs.some(r => r.aluno_id === D.aluno.id); h += `<div class="card"><p style="margin:0;font-size:17px">🏅 ${esc(x.texto)}</p><div class="exh" style="margin-top:10px"><span>${ago(x.criado_em)}</span>${pro ? `<span>👏 ${rs.length}</span>` : ""}</div><div class="row">${pro ? `<button class="mini" data-a="delmural" data-id="${x.id}">Excluir</button>` : `<button class="mini ${eu ? "f" : ""}" data-a="reagir" data-id="${x.id}">👏 Parabéns${rs.length ? " (" + rs.length + ")" : ""}</button>`}</div></div>` });
+  const MMX = S.mumax || 40; // 2026.12.12-29: lista longa → 40 por vez + "ver mais"
+  L.slice(0, MMX).forEach(x => { const rs = grpAl("reac.post", D.reac, "post_id", x.id), eu = !pro && D.aluno && rs.some(r => r.aluno_id === D.aluno.id); h += `<div class="card"><p style="margin:0;font-size:17px">🏅 ${esc(x.texto)}</p><div class="exh" style="margin-top:10px"><span>${ago(x.criado_em)}</span>${pro ? `<span>👏 ${rs.length}</span>` : ""}</div><div class="row">${pro ? `<button class="mini" data-a="delmural" data-id="${x.id}">Excluir</button>` : `<button class="mini ${eu ? "f" : ""}" data-a="reagir" data-id="${x.id}">👏 Parabéns${rs.length ? " (" + rs.length + ")" : ""}</button>`}</div></div>` });
+  if (L.length > MMX) h += `<button class="lnk" data-a="mumais" style="display:block;margin:10px auto">Ver mais (${L.length - MMX})</button>`;
   if (pro) {
     const sg = sugestoes().slice(0, 8);
     if (sg.length) h += `<h2>Sugestões de conquistas</h2>` + sg.map(x => `<div class="card"><p style="margin:0">${esc(x.t)}</p><button class="mini f" style="margin-top:10px" data-a="publicar" data-k="${esc(x.k)}" data-t="${esc(x.t)}" data-ty="${x.ty}" data-id="${x.a.id}">Publicar no mural</button></div>`).join("");
@@ -3127,7 +3150,15 @@ function resumoAval(l) {
 // ---------- navegação ----------
 function igUrl() { const u = String((D.pers || {}).instagram || "").trim().replace(/^@/, ""); return /^https?:/.test(u) ? u : "https://instagram.com/" + u.replace(/^.*instagram\.com\//, "") }
 function go(v, o) { if (S.role === "aluno" && v === "inicio") v = "aluno"; if (v === "detalhe" && S.inRot && S.view !== "rotina") v = "rotina"; if (v === "calc" && S.view !== "treino") S.calcBack = "perfil"; S.anedit = false; S.an = null; if (v === "plano") S.mpok = false; if (v === "notif") { S.nsent = null; S.nt = null } if (v === "aval" && S.view !== "novaaval" && S.view !== "aval") S.avt = null; S.acc = 0; S.qmore = 0; S.dmore = 0; S.tmore = 0; S.pmore = 0; if (v === "auto") S.alog = null; if (v === "admin") S.adm = null; Object.assign(S, o || {}); S.view = v; render(); if (rtPend && RT_SAFE.includes(v)) rtLater() }
-const keep = () => { const y = window.scrollY; render(); window.scrollTo(0, y) };
+// ===== login sem redesenhos repetidos (2026.12.12-29 · F4-1) =====
+// Durante o login, cada carga que chegava (dezenas) chamava keep() e redesenhava a tela inteira (~15 vezes).
+// Agora, na "janela de entrada", os pedidos de redesenho são agrupados: no máximo 1 a cada 350 ms e 1 final.
+// Ações novas do usuário durante a entrada (ACAO acima do valor do login) continuam redesenhando na hora. A janela fecha 1,5 s depois do login terminar (máx. 8 s).
+const BOOT = { ativo: false, pend: false, t: null, fim: null, pedidos: 0, feitos: 0, ini: 0, ms: 0 };
+function bootRender() { BOOT.t = null; if (!BOOT.pend) return; BOOT.pend = false; BOOT.feitos++; const y = window.scrollY; render(); window.scrollTo(0, y) }
+function bootIni() { BOOT.base = ACAO; BOOT.ativo = true; BOOT.pedidos = 0; BOOT.feitos = 0; BOOT.ini = performance.now(); clearTimeout(BOOT.fim); BOOT.fim = setTimeout(bootFim, 8000) }
+function bootFim() { if (!BOOT.ativo) return; BOOT.ativo = false; clearTimeout(BOOT.fim); clearTimeout(BOOT.t); BOOT.ms = Math.round(performance.now() - BOOT.ini); bootRender() }
+const keep = () => { if (BOOT.ativo && ACAO <= BOOT.base) { BOOT.pedidos++; BOOT.pend = true; if (!BOOT.t) BOOT.t = setTimeout(bootRender, 350); return } const y = window.scrollY; render(); window.scrollTo(0, y) };
 const NIC = { trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4.5a.5.5 0 0 0-.5.5V8a3 3 0 0 0 3 3M17 6h2.5a.5.5 0 0 1 .5.5V8a3 3 0 0 1-3 3"/>',ig:`<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>`,menu:`<path d="M4 7h16M4 12h16M4 17h16"/>`,star:`<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>`,bolt:`<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>`,home:`<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>`,chart:`<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>`,cal:`<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>`,user:`<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>`,users:`<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .7 3.2 2.3 3.8 5"/>`};
 // ---------- personalização (cores, layout, blocos) ----------
 const EST0 = { cor: "", vidro: true, tema: "dark", topo: "logo", nomeTopo: "", layout: "blocos", atalhos: ["upd", "fbc", "msgs"], bk: { stats: 1, agua: 1, pontos: 1, humor: 1, mural: 1, mais: 1 } };
@@ -3244,7 +3275,7 @@ function render() {
   const tabs = S.role === "nutri" ? [["ninicio", "Início", "home"], ["nfotos", "Fotos", "bolt"], ["nperfil", "Perfil", "user"]] : S.role === "aluno" ? [["aluno", "Início", "home"], ...(D.pers && D.pers.instagram ? [["_ig", "Instagram", "ig"]] : [["evoa", "Evolução", "chart"]]), ["pontos", "Pontos", "star"], ["perfil", "Menu", "menu"]] : [["inicio", "Início", "home"], ["alunos", "Alunos", "users"], ["desafios", "Desafios", "trophy"], ["feed", "Atividade", "bolt"], ["perfil", "Perfil", "user"]];
   const nv = $("#nv"); nv.hidden = bare || S.view === "treino" || S.view === "fbk";
   const nvH = tabs.map(t => t[0] === "_ig" ? `<a class="nvl" href="${esc(igUrl())}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NIC.ig}</svg><span>${t[1]}</span></a>` : `<button data-a="go" data-v="${t[0]}" aria-current="${t[0] === S.view || (t[0] === "desafios" && ["dzver", "dznovo"].includes(S.view)) ? "page" : "false"}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NIC[t[2]]}</svg><span>${t[1]}</span></button>`).join(""); if (render._nv !== nvH || !nv.firstElementChild) { render._nv = nvH; nv.innerHTML = nvH }
-  const V = { splash: () => `<div class="splash" role="status" aria-label="Carregando"><svg viewBox="0 0 120 60" width="110" height="55" aria-hidden="true"><defs><linearGradient id="splg" x1="0" x2="1"><stop offset="0" stop-color="var(--ac)"/><stop offset="1" stop-color="var(--ac2, var(--ac))"/></linearGradient></defs><polyline points="6,34 38,34 46,20 56,50 68,8 78,34 114,34" fill="none" stroke="url(#splg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="skc"><div class="skel" style="width:55%;height:22px"></div><div class="skel" style="width:35%"></div><div class="card"><div class="skel" style="width:60%"></div><div class="skel"></div><div class="skel" style="width:80%"></div></div><div class="card"><div class="skel"></div><div class="skel" style="width:70%"></div></div></div></div>`, boas, auth: vAuth, excluir: vExcluir, dznovo: vDzNovo, dzver: vDzVer, convite: vConvite, instalar: vInstalar, convidar: vConvidar, ninicio: vNInicio, nfotos: vNFotos, nperfil: vNPerfil, nficha: vNFicha, naval: vNAval, navver: vNAvVer, ndieta: vDieta, ndiario: vNDiario, nauth: vNAuth, nutricfg: vNutriCfg, pub: vPub, obrigado: () => `<h1>Cadastro enviado</h1><p class="sub">Seu personal vai entrar em contato pelo WhatsApp.</p>`, inicio: vInicio, alunos: vAlunos, novo: vNovo, detalhe: vDetalhe, editprog: vEditProg, novotreino: vNovoTreino, fichat: vFichaT, evo: vEvo, fbs: vFbs, link: vLink, agenda: vAgenda, feed: vFeed, rotinas: vRotinas, rotina: vRotina, completar: vCompletar, pendente: vPendente, admin: vAdmin, impa: vImpA, importar: vImport, impt: vImpT, personalizar: vPersonalizar, treinosA: vTreinosA, storiesCfg: vStoriesCfg, rotcomp: vRotComp, indicCfg: vIndicCfg, esfriando: () => { S.esfAll = 1; return `<button class="back" data-a="go" data-v="inicio">‹ Voltar</button><h1>❄️ Alunos esfriando</h1><p class="sub">5 dias ou mais sem treinar. Toque no WhatsApp para mandar a mensagem pronta.</p>` + (esfriaCard() || `<p class="empty">Ninguém esfriando agora 💪</p>`) }, novid: vNovid, cores: vCores, checkin: vCheckin, videosA: vVideosA, prod: vProd, assist: vAssist, auto: vAuto, perfil: vPerfil, editperfil: vEditPerfil, aluno: vAluno, treino: vTreino, fbk: vFbk, agendaA: vAgendaA, retencao: vRetencao, editaluno: vEditAluno, aval: vAval, novaaval: vNovaAval, evoa: vEvoA, fbc: vFbCentral, calc: vCalc, ativ: vAtiv, biblioteca: vBiblioteca, relat: vRelat, indicar: vIndicar, mural: vMural, modelos: vModelos, aplicarm: vAplicarM, desafios: vDesafios, parceiros: vParceiros, msgs: vMsgs, chat: vChat, pontos: () => S.role === "aluno" ? vPontos() : vPontosPro(), notif: vNotif, assin: vAssin, avisos: vAvisos, upd: vUpd, anam: vAnam, anamcfg: vAnamCfg, dieta: vDieta, dietaA: vDietaA, receitas: vReceitas, gerar: vGerar, fichapdf: vFichaPdf, celeb: vCeleb, storyed: vStoryEd, lembA: vLembA, volta: vVolta, retom: vRetom, voz: vVoz, jornada: vJornada, simA: vSim, plano: vPlanoA, senha: vSenha }; Object.assign(V, VX);
+  const V = { diag: () => vDiag(), splash: () => `<div class="splash" role="status" aria-label="Carregando"><svg viewBox="0 0 120 60" width="110" height="55" aria-hidden="true"><defs><linearGradient id="splg" x1="0" x2="1"><stop offset="0" stop-color="var(--ac)"/><stop offset="1" stop-color="var(--ac2, var(--ac))"/></linearGradient></defs><polyline points="6,34 38,34 46,20 56,50 68,8 78,34 114,34" fill="none" stroke="url(#splg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="skc"><div class="skel" style="width:55%;height:22px"></div><div class="skel" style="width:35%"></div><div class="card"><div class="skel" style="width:60%"></div><div class="skel"></div><div class="skel" style="width:80%"></div></div><div class="card"><div class="skel"></div><div class="skel" style="width:70%"></div></div></div></div>`, boas, auth: vAuth, excluir: vExcluir, dznovo: vDzNovo, dzver: vDzVer, convite: vConvite, instalar: vInstalar, convidar: vConvidar, ninicio: vNInicio, nfotos: vNFotos, nperfil: vNPerfil, nficha: vNFicha, naval: vNAval, navver: vNAvVer, ndieta: vDieta, ndiario: vNDiario, nauth: vNAuth, nutricfg: vNutriCfg, pub: vPub, obrigado: () => `<h1>Cadastro enviado</h1><p class="sub">Seu personal vai entrar em contato pelo WhatsApp.</p>`, inicio: vInicio, alunos: vAlunos, novo: vNovo, detalhe: vDetalhe, editprog: vEditProg, novotreino: vNovoTreino, fichat: vFichaT, evo: vEvo, fbs: vFbs, link: vLink, agenda: vAgenda, feed: vFeed, rotinas: vRotinas, rotina: vRotina, completar: vCompletar, pendente: vPendente, admin: vAdmin, impa: vImpA, importar: vImport, impt: vImpT, personalizar: vPersonalizar, treinosA: vTreinosA, storiesCfg: vStoriesCfg, rotcomp: vRotComp, indicCfg: vIndicCfg, esfriando: () => { S.esfAll = 1; return `<button class="back" data-a="go" data-v="inicio">‹ Voltar</button><h1>❄️ Alunos esfriando</h1><p class="sub">5 dias ou mais sem treinar. Toque no WhatsApp para mandar a mensagem pronta.</p>` + (esfriaCard() || `<p class="empty">Ninguém esfriando agora 💪</p>`) }, novid: vNovid, cores: vCores, checkin: vCheckin, videosA: vVideosA, prod: vProd, assist: vAssist, auto: vAuto, perfil: vPerfil, editperfil: vEditPerfil, aluno: vAluno, treino: vTreino, fbk: vFbk, agendaA: vAgendaA, retencao: vRetencao, editaluno: vEditAluno, aval: vAval, novaaval: vNovaAval, evoa: vEvoA, fbc: vFbCentral, calc: vCalc, ativ: vAtiv, biblioteca: vBiblioteca, relat: vRelat, indicar: vIndicar, mural: vMural, modelos: vModelos, aplicarm: vAplicarM, desafios: vDesafios, parceiros: vParceiros, msgs: vMsgs, chat: vChat, pontos: () => S.role === "aluno" ? vPontos() : vPontosPro(), notif: vNotif, assin: vAssin, avisos: vAvisos, upd: vUpd, anam: vAnam, anamcfg: vAnamCfg, dieta: vDieta, dietaA: vDietaA, receitas: vReceitas, gerar: vGerar, fichapdf: vFichaPdf, celeb: vCeleb, storyed: vStoryEd, lembA: vLembA, volta: vVolta, retom: vRetom, voz: vVoz, jornada: vJornada, simA: vSim, plano: vPlanoA, senha: vSenha }; Object.assign(V, VX);
   if (S.role === "nutri" && !NV.includes(S.view)) S.view = "ninicio";
   else if (S.role === "aluno" && ["ninicio", "nfotos", "nperfil", "naval", "nficha", "ndiario", "navver", "ndieta", "nutricfg"].includes(S.view)) S.view = "aluno";
   else if (S.role === "pro" && ["ninicio", "nperfil", "ndieta"].includes(S.view)) S.view = "inicio";
@@ -3520,13 +3551,20 @@ async function entrarSeguro(t = 0) {
 const RT_TAB = ["alunos", "execucoes", "anamneses", "agenda", "pagamentos", "resgates", "leads", "avaliacoes", "notificacoes", "treinos", "periodizacoes", "mural", "mural_reacoes", "atividades", "humor", "metas", "dietas", "personals", "bonus", "desafios", "premios", "agua"];
 const RT_SAFE = ["feed", "inicio", "alunos", "detalhe", "upd", "agenda", "perfil", "aluno", "agendaA", "retencao", "evo", "evoa", "msgs", "mural", "pontos", "avisos", "notif", "relat", "fbc", "plano", "ativ"];
 let rtT = null, rtPend = false, rtBusy = false;
-const rtLater = () => { clearTimeout(rtT); rtT = setTimeout(syncAll, 900) };
+// 2026.12.12-29 · reconexão: um pedido só de carga completa por vez; se o canal de dados está reconectando, espera ele voltar (máx. 12 s) e faz uma carga só
+const RECON = { agend: false, espera: false, eT: null, deNovo: false, pulMsg: 0, cargas: 0, esperas: 0, reconRti: 0, reconMsg: 0 };
+const rtLater = () => { clearTimeout(rtT); RECON.agend = true;
+  if (RTI.on && !RTI.ok && RTI.st !== "init" && navigator.onLine) { if (!RECON.espera) { RECON.espera = true; RECON.esperas++; clearTimeout(RECON.eT); RECON.eT = setTimeout(reconSolta, 12000) } return }
+  if (RECON.espera) { RECON.espera = false; clearTimeout(RECON.eT) } rtT = setTimeout(syncAll, 900) };
+function reconSolta() { clearTimeout(RECON.eT); if (!RECON.espera) return; RECON.espera = false; clearTimeout(rtT); rtT = setTimeout(syncAll, 900) }
 async function syncAll() {
-  if (!S.role || !navigator.onLine || rtBusy) return;
+  if (rtBusy) { RECON.deNovo = true; return } // chegou pedido no meio de uma carga: repete no fim (não perde o que mudou)
+  RECON.agend = false;
+  if (!S.role || !navigator.onLine) return msgSobra();
   const el = document.activeElement, editando = el && /INPUT|TEXTAREA|SELECT/.test(el.tagName) && el.type !== "checkbox";
   const sujo = [...app.querySelectorAll("input,textarea")].some(x => !/checkbox|radio|file|range/.test(x.type) && x.value !== x.defaultValue);
-  if (!RT_SAFE.includes(S.view) || editando || sujo) { rtPend = true; return }
-  rtBusy = true; rtPend = false;
+  if (!RT_SAFE.includes(S.view) || editando || sujo) { rtPend = true; return msgSobra() }
+  rtBusy = true; rtPend = false; RECON.cargas++; MSG.pend = false;
   try {
     if (S.role === "pro") {
       const antes = new Set(D.alunos.map(a => a.id)), lead0 = D.leads.length, ex0 = new Set(D.exec.map(e => e.id)); await loadPro();
@@ -3534,8 +3572,10 @@ async function syncAll() {
       if (novos.length) toast("🎉 Novo aluno: " + novos[0].nome.split(" ")[0]); else if (D.leads.length > lead0) toast("📥 Novo cadastro pelo link"); else if (nex.length) { const a = alunoById(nex[0].aluno_id); if (a) toast("💪 " + a.nome.split(" ")[0] + " terminou um treino" + (temDor(nex[0]) ? " · ⚠ relatou dor" : "")) }
     } else await loadAluno();
     keep();
-  } catch (e) { } finally { rtBusy = false }
+  } catch (e) { DIAG.syncErr++ } finally { rtBusy = false; if (RECON.deNovo) { RECON.deNovo = false; rtLater() } }
 }
+// a carga completa não aconteceu: faz a busca de mensagens que tinha sido adiada por ela
+function msgSobra() { if (MSG.pend) { MSG.pend = false; refreshMsgs().catch(() => { }) } }
 function subRealtimeAll() { if (RTI.ch) { try { sb.removeChannel(RTI.ch) } catch (_) { } RTI.ch = null } rtiSub() } // 2026.12.11-26: canal com atualização incremental e controle de queda (ver "Realtime incremental")
 // ao voltar para o app (tela desbloqueada, troca de aba) atualiza na hora
 window.addEventListener("pagehide", () => { try { if (S.view === "treino") runSave() } catch (e) { } });
@@ -4304,7 +4344,7 @@ function vPerfil() {
     return h + `<button class="btn" data-a="sair">Sair do app</button><p class="sub" style="text-align:center;margin:14px 0 0;opacity:.5;font-size:12px">Pulso · versão ${VERSAO}</p>` }
   let h = `<div class="top" style="flex-direction:column;text-align:center"><label class="avl" aria-label="Alterar foto do perfil">${avatar(nome, S.role === "aluno" ? (D.aluno && D.aluno.foto_path) : D.me.foto_path, "width:96px;height:96px;font-size:40px")}<input type="file" accept="image/*" data-upf hidden><span class="camb">📷</span></label><span class="sub" style="margin:6px 0 0;font-size:12px">Toque na foto para alterar</span><h1>${esc(nome)}</h1></div>`;
   h += menuH();
-  return h + `<button class="btn" data-a="sair">Sair do app</button><p class="sub" style="text-align:center;margin:14px 0 0;opacity:.5;font-size:12px">Pulso · versão ${VERSAO}</p>`;
+  return h + `<button class="btn" data-a="sair">Sair do app</button><button class="sub" data-a="go" data-v="diag" style="display:block;width:100%;background:none;border:0;text-align:center;margin:14px 0 0;opacity:.5;font-size:12px;color:inherit;font-family:inherit" aria-label="Abrir diagnóstico do app">Pulso · versão ${VERSAO}</button>`;
 }
 function vEditAluno() {
   const a = alunoById(S.sel); if (!a) return vAlunos();
@@ -5947,6 +5987,56 @@ if (/Android/i.test(navigator.userAgent)) document.documentElement.classList.add
 const REC = /type=recovery/.test(location.hash);
 try { sb.auth.onAuthStateChange(ev => { if (ev === "PASSWORD_RECOVERY" && !S.recov) { S.recov = true; setTimeout(() => go("senha"), 50) } }) } catch (e) { }
 const LS = { g: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, s: (k, v) => { try { localStorage.setItem(k, v) } catch (e) { } }, d: k => { try { localStorage.removeItem(k) } catch (e) { } } };
+{ const _en = entrar; entrar = async function () { bootIni(); try { return await _en.apply(this, arguments) } finally { setTimeout(bootFim, 1500) } } } // F4-1
+// ===== diagnóstico interno (2026.12.12-29) =====
+// Só observa e guarda números na memória (não envia nada, não grava no banco). Tela: Perfil → toque na versão (personal).
+const DIAG = { ini: Date.now(), login: [], telas: {}, erros: [], lentas: [], qErr: [], nQ: 0, qMs: 0, syncErr: 0, outErr: 0 };
+function dgPush(a, x, n) { a.push(x); if (a.length > n) a.shift() }
+window.addEventListener("error", e => { try { dgPush(DIAG.erros, { t: Date.now(), m: String(e.message || "").slice(0, 160), l: String(e.filename || "").split("/").pop() + ":" + (e.lineno || "") }, 30) } catch (_) { } });
+window.addEventListener("unhandledrejection", e => { try { dgPush(DIAG.erros, { t: Date.now(), m: "promessa: " + String((e.reason && (e.reason.message || e.reason)) || "").slice(0, 160) }, 30) } catch (_) { } });
+{ const _ce = console.error; console.error = function () { try { dgPush(DIAG.erros, { t: Date.now(), m: [...arguments].map(x => String((x && x.message) || x)).join(" ").slice(0, 160) }, 30) } catch (_) { } return _ce.apply(console, arguments) } }
+{ const _r = render; render = function () { const t = performance.now(), v = S.view; try { return _r.apply(this, arguments) } finally { const ms = performance.now() - t, T = DIAG.telas[v] || (DIAG.telas[v] = { n: 0, tot: 0, max: 0, ult: 0 }); T.n++; T.tot += ms; T.ult = ms; if (ms > T.max) T.max = ms } } }
+{ const _e2 = entrar; entrar = async function () { const t = performance.now(); try { return await _e2.apply(this, arguments) } finally { dgPush(DIAG.login, { t: Date.now(), ms: Math.round(performance.now() - t), al: (D.alunos || []).length, ex: (D.exec || []).length }, 10) } } }
+// consultas: mede o tempo de cada requisição ao banco (lenta = mais de 1,5 s) e guarda as que voltaram com erro
+try { let pr = Object.getPrototypeOf(sb.from("alunos").select("id")); while (pr && pr !== Object.prototype && !Object.prototype.hasOwnProperty.call(pr, "then")) pr = Object.getPrototypeOf(pr);
+  if (pr && pr !== Object.prototype) { const _then = pr.then; pr.then = function (onF, onR) { const t0 = performance.now(), self = this; return _then.call(this, r => { try { const ms = performance.now() - t0, u = self.url ? String(self.url.pathname || self.url).split("/").pop() : "?"; DIAG.nQ++; DIAG.qMs += ms; if (r && r.error) dgPush(DIAG.qErr, { t: Date.now(), u, m: String(r.error.message || r.error.code || "").slice(0, 120) }, 20); if (ms > 1500) dgPush(DIAG.lentas, { t: Date.now(), u, ms: Math.round(ms), n: Array.isArray(r && r.data) ? r.data.length : null }, 20) } catch (_) { } return onF ? onF(r) : r }, onR) }; DIAG.qOn = true } } catch (_) { }
+// conferência dos dados na memória (só leitura): repetidos, sem dono, de outro perfil e diferença para o cache
+const DG_AL = ["exec", "aval", "agua", "ativ", "anam", "humor", "metas", "pag", "resg", "bonus", "ck", "hab", "treinos", "per"];
+function dgIntegridade() {
+  const r = { t: Date.now(), rep: {}, orf: {}, iso: {}, cache: null };
+  Object.keys(D).forEach(k => { const L = D[k]; if (!Array.isArray(L) || !L.length || !L[0] || L[0].id === undefined) return; const vis = new Set(); let n = 0; L.forEach(x => { if (!x || x.id === undefined) return; if (vis.has(x.id)) n++; else vis.add(x.id) }); if (n) r.rep[k] = n });
+  if (S.role === "pro" && D.me) Object.keys(D).forEach(k => { const L = D[k]; if (!Array.isArray(L) || k === "alunos") return; let o = 0, x2 = 0; L.forEach(x => { if (!x || typeof x !== "object") return; if (x.aluno_id && !alunoById(x.aluno_id)) o++; if (x.personal_id && x.personal_id !== D.me.id) x2++ }); if (o) r.orf[k] = o; if (x2) r.iso[k] = x2 });
+  if (S.role === "aluno" && D.aluno) DG_AL.forEach(k => { const L = D[k]; if (!Array.isArray(L)) return; const x2 = L.filter(x => x && x.aluno_id && x.aluno_id !== D.aluno.id).length; if (x2) r.iso[k] = x2 });
+  try { const c = cacheLe(); if (c && c.D) { const dif = {}; Object.keys(D).forEach(k => { if (!Array.isArray(D[k]) || !Array.isArray(c.D[k])) return; if (c.D.parcial && (k === "exec" || k === "agua")) return; if (k === "anam" && S.role === "pro") return; if (c.D[k].length !== D[k].length) dif[k] = [c.D[k].length, D[k].length] }); r.cache = { dono: c.uid === stMe(), dif, pend: !!CACHE.pend } } else r.cache = { sem: true, loja: CP.loja } } catch (e) { r.cache = { erro: String(e.message || e) } }
+  return r;
+}
+function dgRelatorio() {
+  const T = {}; Object.keys(DIAG.telas).forEach(v => { const x = DIAG.telas[v]; T[v] = { n: x.n, med: Math.round(x.tot / x.n), max: Math.round(x.max), ult: Math.round(x.ult) } });
+  return { versao: VERSAO, perfil: S.role, quando: new Date().toISOString(), aberto_min: Math.round((Date.now() - DIAG.ini) / 6e4), aparelho: navigator.userAgent.slice(0, 120), online: navigator.onLine,
+    dados: { alunos: (D.alunos || []).length, treinos_feitos: (D.exec || []).length, mensagens: (D.msg || []).length },
+    login: DIAG.login, telas: T, erros_js: DIAG.erros, consultas: { total: DIAG.nQ, media_ms: DIAG.nQ ? Math.round(DIAG.qMs / DIAG.nQ) : 0, lentas: DIAG.lentas, com_erro: DIAG.qErr, medindo: !!DIAG.qOn },
+    sincronizacao: { falhas_carga: DIAG.syncErr, treinos_recusados: DIAG.outErr, fila_offline: outbox().length, cargas: RECON.cargas, mensagens_adiadas: RECON.pulMsg },
+    reconexoes: { dados: RECON.reconRti, mensagens: RECON.reconMsg, esperas: RECON.esperas, canal_dados: RTI.st, canal_mensagens: MSG.st, recargas_seguranca: RTI.full, motivo: RTI.motivo },
+    tempo_real: { eventos_dados: RTI.n, eventos_mensagens: MSG.ev, erros: RTI.err },
+    cache: { ms_ultima: CACHE.ms, ms_max: CACHE.msMax || CACHE.ms, kb: CACHE.kb, nivel: CACHE.nivel, loja: CP.loja, gravacoes: CACHE.n, incrementais: CACHE.inc || 0, erros: CACHE.err },
+    login_redesenhos: { pedidos: BOOT.pedidos, feitos: BOOT.feitos, janela_ms: BOOT.ms }, integridade: S.dgI || null };
+}
+function vDiag() {
+  if (S.role !== "pro") { setTimeout(() => go(S.role === "aluno" ? "aluno" : "inicio"), 0); return "" }
+  const stx = x => x === "SUBSCRIBED" ? "conectado" : x === "init" ? "iniciando" : "fora do ar", r = dgRelatorio(), kv = (a, b) => `<div class="kv"><span>${a}</span><b>${b}</b></div>`, ms = n => n == null ? "—" : (n >= 1000 ? (n / 1000).toFixed(1).replace(".", ",") + " s" : n + " ms");
+  let h = `<button class="back" data-a="go" data-v="perfil">‹ Voltar</button><h1>Diagnóstico</h1><p class="sub">Números do app neste aparelho desde que foi aberto. Nada é enviado.</p>`;
+  const lg = r.login[r.login.length - 1];
+  h += `<div class="card">${kv("Versão", esc(r.versao))}${kv("Último login", lg ? ms(lg.ms) + ` · ${lg.al} alunos` : "—")}${kv("Consultas", `${r.consultas.total} · média ${ms(r.consultas.media_ms)}`)}${kv("Consultas lentas (> 1,5 s)", r.consultas.lentas.length)}${kv("Consultas com erro", r.consultas.com_erro.length)}${kv("Erros do app", r.erros_js.length)}</div>`;
+  h += `<h2>Telas mais lentas</h2><div class="card">${Object.entries(r.telas).sort((a, b) => b[1].max - a[1].max).slice(0, 8).map(([v, x]) => kv(esc(v), `${ms(x.med)} · máx ${ms(x.max)} · ${x.n}×`)).join("") || `<p class="sub" style="margin:0">Sem dados ainda.</p>`}</div>`;
+  h += `<h2>Conexão e sincronização</h2><div class="card">${kv("Tempo real (dados)", stx(r.reconexoes.canal_dados) + ` · ${r.tempo_real.eventos_dados} eventos`)}${kv("Tempo real (mensagens)", stx(r.reconexoes.canal_mensagens) + ` · ${r.tempo_real.eventos_mensagens} eventos`)}${kv("Reconexões", `dados ${r.reconexoes.dados} · mensagens ${r.reconexoes.mensagens}`)}${kv("Recargas completas", r.sincronizacao.cargas)}${kv("Falhas de carga", r.sincronizacao.falhas_carga)}${kv("Fila offline", r.sincronizacao.fila_offline)}</div>`;
+  h += `<h2>Cache</h2><div class="card">${kv("Onde", r.cache.loja === "idb" ? "IndexedDB (conta grande)" : "localStorage")}${kv("Tamanho", r.cache.kb != null ? r.cache.kb + " KB" + (r.cache.nivel ? ` · últimos ${r.cache.nivel === 1 ? 180 : 60} dias` : "") : "—")}${kv("Última gravação", ms(r.cache.ms_ultima) + ` · máx ${ms(r.cache.ms_max)}`)}${kv("Gravações", `${r.cache.gravacoes} · erros ${r.cache.erros}`)}</div>`;
+  const I = S.dgI; h += `<h2>Conferência dos dados</h2><div class="card">`;
+  if (!I) h += `<p class="sub" style="margin:0 0 8px">Procura registros repetidos, sem aluno, de outra conta e diferença para o cache.</p>`;
+  else { const L = (o, f) => Object.keys(o).length ? Object.entries(o).map(([k, v]) => `${esc(k)}: ${f ? f(v) : v}`).join(" · ") : "nenhum ✓"; h += kv("Repetidos", L(I.rep)) + kv("Sem aluno", L(I.orf)) + kv("De outra conta", L(I.iso)) + kv("Cache", I.cache && I.cache.sem ? "sem cache" : I.cache && I.cache.erro ? "erro" : I.cache ? (I.cache.dono ? "" : "⚠ outro dono · ") + L(I.cache.dif, v => v[0] + " no cache / " + v[1] + " no app") + (I.cache.pend ? " (gravação pendente)" : "") : "—") }
+  h += `<button class="mini f" style="margin-top:8px" data-a="dgcheca">Conferir agora</button></div>`;
+  if (r.erros_js.length) h += `<h2>Últimos erros</h2><div class="card">${r.erros_js.slice(-5).reverse().map(e => `<p class="sub" style="margin:0 0 6px">${new Date(e.t).toLocaleTimeString("pt-BR")} · ${esc(e.m)}</p>`).join("")}</div>`;
+  return h + `<button class="btn" data-a="dgcopia">Copiar relatório completo</button>`;
+}
 // ===== cache local enxuto (2026.12.11-28 · etapa 1) =====
 // O cache serve para abrir o app na hora e para o modo offline. Agora:
 // · treinos feitos há mais de 60 dias ficam sem o detalhe das cargas (cargas/ajuste), que é o que mais pesa;
@@ -5963,16 +6053,97 @@ function cacheEnxuto(nivel) {
   return C;
 }
 const CACHE_MAX = 4.5e6; // caracteres; o limite do localStorage costuma ser ~5 MB
-function cacheGrava() {
-  CACHE.pend = false; if (!S.role) return; const t0 = performance.now(); let feito = false;
-  for (let nv = 0; nv <= 2 && !feito; nv++) {
-    try { const s = JSON.stringify({ role: S.role, uid: stMe(), v: 2, t: Date.now(), D: cacheEnxuto(nv) }); if (s.length > CACHE_MAX && nv < 2) continue; localStorage.setItem("tk_cache", s); CACHE.kb = Math.round(s.length / 1024); CACHE.nivel = nv; CACHE.n++; feito = true } catch (e) { }
-  }
-  if (!feito) { CACHE.err++; try { localStorage.removeItem("tk_cache") } catch (_) { } } // não coube: melhor sem cache do que cache velho
-  CACHE.ms = Math.round(performance.now() - t0);
+// ===== cache incremental em partes (2026.12.12-29) =====
+// Antes: a cada alteração o app transformava TODOS os dados em texto e regravava ~4 MB (pausa de 0,3–0,8 s).
+// Agora: cada tabela vira uma parte (tk_cp_<tabela>) e os treinos feitos são divididos por mês (tk_cp_x_<AAAA-MM>).
+// Só as partes que mudaram são regravadas, em fatias quando o aparelho está ocioso. O índice (tk_cache, v:3) é
+// gravado por último e diz quais partes formam o cache, de quem é (uid) e a ordem dos treinos.
+// Cada parte também leva o uid: se não bater com o índice, o cache inteiro é ignorado (isolamento entre contas).
+// Ao esconder o app grava tudo de uma vez (pega alterações feitas direto nos objetos).
+const CP = { prev: {}, sz: {}, nivel: 0, uid: null, role: null, sujo: true, fila: null, loja: "ls", mem: null };
+// IndexedDB: usado só quando o cache não cabe no localStorage nem cortado em 60 dias. Guarda as mesmas partes (texto),
+// sem limite prático de tamanho. Na abertura do app as partes são lidas antes (cachePrep) e o resto continua igual.
+const IDB = { db: null, err: 0 };
+function idbAbre() { return new Promise((ok, no) => { if (IDB.db) return ok(IDB.db); if (!window.indexedDB) return no(new Error("sem indexedDB")); const r = indexedDB.open("pulso_cache", 1); r.onupgradeneeded = () => r.result.createObjectStore("p"); r.onsuccess = () => { IDB.db = r.result; ok(IDB.db) }; r.onerror = () => no(r.error) }) }
+function idbGrava(M, tira) { return idbAbre().then(db => new Promise((ok, no) => { const tx = db.transaction("p", "readwrite"), st = tx.objectStore("p"); for (const k in M) st.put(M[k], k); (tira || []).forEach(k => st.delete(k)); tx.oncomplete = () => ok(); tx.onerror = tx.onabort = () => no(tx.error) })) }
+function idbLe(ks) { return idbAbre().then(db => new Promise((ok, no) => { const tx = db.transaction("p", "readonly"), st = tx.objectStore("p"), M = {}; ks.forEach(k => { const r = st.get(k); r.onsuccess = () => { M[k] = r.result } }); tx.oncomplete = () => ok(M); tx.onerror = () => no(tx.error) })) }
+function idbChaves() { return idbAbre().then(db => new Promise((ok, no) => { const r = db.transaction("p", "readonly").objectStore("p").getAllKeys(); r.onsuccess = () => ok(r.result || []); r.onerror = () => no(r.error) })) }
+function idbLimpa() { if (!window.indexedDB) return Promise.resolve(); return idbAbre().then(db => new Promise(ok => { const tx = db.transaction("p", "readwrite"); tx.objectStore("p").clear(); tx.oncomplete = tx.onerror = tx.onabort = () => ok() })).catch(() => { }) }
+// abertura do app: se o cache está no IndexedDB, carrega as partes para a memória (cacheLe continua síncrono)
+async function cachePrep() { try { const c = JSON.parse(LS.g("tk_cache") || "null"); if (!c || c.v !== 3 || c.loja !== "idb") return; const M = await idbLe(c.parts || []); CP.mem = { uid: c.uid, M } } catch (e) { CP.mem = null } }
+const CP_STRIP = new WeakMap();
+function cpStrip(e, lim) { if (!(e && e.data && e.data < lim && (e.cargas || e.ajuste))) return e; let c = CP_STRIP.get(e); if (!c) { c = Object.assign({}, e, { cargas: undefined, ajuste: undefined }); CP_STRIP.set(e, c) } return c }
+function cpPartes(nivel) {
+  const dia = n => ymdL(new Date(Date.now() - n * 864e5)), lim = dia(CACHE_DIAS), corte = nivel ? dia(nivel === 1 ? 180 : 60) : null, P = {}, xo = [];
+  Object.keys(D).forEach(k => { if (k === "exec") return; let v = D[k]; if (k === "anam" && S.role === "pro") v = []; else if (k === "agua" && corte && Array.isArray(v)) v = v.filter(x => !x.data || x.data >= corte); if (v !== undefined) P["d_" + k] = v });
+  (Array.isArray(D.exec) ? D.exec : []).forEach(e => { if (corte && e && e.data && e.data < corte) return; const m = "x_" + ((e && e.data) ? String(e.data).slice(0, 7) : "0"); (P[m] = P[m] || []).push(cpStrip(e, lim)); if (xo.length && xo[xo.length - 1][0] === m) xo[xo.length - 1][1]++; else xo.push([m, 1]) });
+  return { P, xo };
 }
-const cacheSave = () => { if (!S.role || CACHE.pend) return; CACHE.pend = true; const f = () => { if (CACHE.pend) cacheGrava() }; if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 3000 }); else setTimeout(f, 800) };
-const cacheJa = () => { if (CACHE.pend) cacheGrava() };
+function cpMudou(k, v) { const p = CP.prev[k]; if (Array.isArray(v)) return !Array.isArray(p) || idxMudou(v, p); return p !== v || p === undefined }
+function cpSnap(k, v) { CP.prev[k] = Array.isArray(v) ? v.slice() : v }
+// monta a lista do que precisa gravar; tudo=true ignora a comparação (gravação completa)
+function cpPlano(tudo, forca) {
+  const uid = stMe(); if (!uid) return null;
+  if (CP.uid !== uid || CP.role !== S.role) { CP.prev = {}; CP.sz = {}; tudo = true }
+  if (forca === "ls") CP.loja = "ls";
+  // já no IndexedDB: só testa voltar ao localStorage numa gravação completa (evita transformar tudo em texto a cada alteração)
+  const pulaLs = CP.loja === "idb" && !tudo;
+  for (let nv = CP.uid === uid && CP.loja === "ls" ? CP.nivel : 0; nv <= 2 && !pulaLs; nv++) {
+    const { P, xo } = cpPartes(nv), novos = {}; let total = 0; const mudouNivel = nv !== CP.nivel;
+    for (const k in P) { if (tudo || mudouNivel || cpMudou(k, P[k]) || CP.sz[k] == null) { const t = JSON.stringify({ u: uid, d: P[k] }); novos[k] = t; total += t.length } else total += CP.sz[k] }
+    if (total > CACHE_MAX && nv < 2) continue;
+    if (total > CACHE_MAX) break;
+    if (CP.loja === "idb") { CP.prev = {}; CP.sz = {}; return cpPlano(true, "ls") } // voltou a caber: sai do IndexedDB
+    return { uid, nv, P, xo, novos, total, loja: "ls" };
+  }
+  if (!window.indexedDB || IDB.err > 2) return null;
+  { const { P, xo } = cpPartes(0), novos = {}, de = CP.loja !== "idb" || CP.nivel !== 0; let total = 0;
+    for (const k in P) { if (tudo || de || cpMudou(k, P[k]) || CP.sz[k] == null) { const t = JSON.stringify({ u: uid, d: P[k] }); novos[k] = t; total += t.length } else total += CP.sz[k] }
+    return { uid, nv: 0, P, xo, novos, total, loja: "idb" } }
+}
+function cpManifesto(pl) { return JSON.stringify({ role: S.role, uid: pl.uid, v: 3, t: Date.now(), parcial: pl.nv || 0, parts: Object.keys(pl.P), xo: pl.xo, loja: pl.loja }) }
+function cpTermina(pl) {
+  localStorage.setItem("tk_cache", cpManifesto(pl));
+  Object.keys(localStorage).forEach(k => { if (k.startsWith("tk_cp_") && (pl.loja === "idb" || !(k.slice(6) in pl.P))) localStorage.removeItem(k) }); // partes que não fazem mais parte
+  if (pl.loja === "ls" && CP.loja === "idb") idbLimpa(); else if (pl.loja === "idb") idbChaves().then(ks => { const sobra = ks.filter(k => !(k in pl.P)); if (sobra.length) idbGrava({}, sobra) }).catch(() => { });
+  CP.loja = pl.loja;
+  for (const k in pl.P) cpSnap(k, pl.P[k]); CP.uid = pl.uid; CP.role = S.role; CP.nivel = pl.nv; CACHE.nivel = pl.nv; CACHE.kb = Math.round(pl.total / 1024); CACHE.n++;
+}
+function cpFalhou() { CACHE.err++; cacheLimpa() } // não coube: melhor sem cache do que cache velho
+function cacheLimpa() { CP.loja = "ls"; CP.mem = null; idbLimpa(); try { localStorage.removeItem("tk_cache"); Object.keys(localStorage).forEach(k => { if (k.startsWith("tk_cp_")) localStorage.removeItem(k) }) } catch (_) { } CP.prev = {}; CP.sz = {}; CP.uid = null; CP.fila = null }
+// gravação completa e na hora (sair do app / esconder): tudo de uma vez
+function cacheGrava(tudo) {
+  CACHE.pend = false; CP.fila = null; if (!S.role) return; const t0 = performance.now();
+  try { const pl = cpPlano(tudo !== false); if (!pl) { cpFalhou(); return } if (pl.loja === "idb") { cpIdb(pl); CP.sujo = false } else { for (const k in pl.novos) { localStorage.setItem("tk_cp_" + k, pl.novos[k]); CP.sz[k] = pl.novos[k].length } cpTermina(pl); CP.sujo = false } } catch (e) { cpFalhou() }
+  CACHE.ms = Math.round(performance.now() - t0); CACHE.msMax = Math.max(CACHE.msMax || 0, CACHE.ms);
+}
+// gravação incremental em fatias ociosas: só as partes que mudaram
+function cacheFatia(dl) {
+  if (!S.role) { CACHE.pend = false; return }
+  const t0 = performance.now();
+  try {
+    if (!CP.fila) { const pl = cpPlano(false); if (!pl) { CACHE.pend = false; cpFalhou(); return } if (pl.loja === "idb") { CACHE.pend = false; cpIdb(pl); CACHE.ms = Math.round(performance.now() - t0); return } CP.fila = { pl, ks: Object.keys(pl.novos) } }
+    const F = CP.fila;
+    while (F.ks.length) { const k = F.ks.shift(); localStorage.setItem("tk_cp_" + k, F.pl.novos[k]); CP.sz[k] = F.pl.novos[k].length; if (dl && dl.timeRemaining && dl.timeRemaining() < 4 && F.ks.length) break }
+    if (!F.ks.length) { cpTermina(F.pl); CP.fila = null; CACHE.pend = false; CACHE.inc = (CACHE.inc || 0) + 1 }
+  } catch (e) { CACHE.pend = false; cpFalhou() }
+  const ms = performance.now() - t0; CACHE.ms = Math.round(ms); CACHE.msMax = Math.max(CACHE.msMax || 0, CACHE.ms); CACHE.fat = (CACHE.fat || 0) + 1;
+  if (CACHE.pend) cpAgenda();
+}
+function cpIdb(pl) { const M = {}; for (const k in pl.novos) M[k] = pl.novos[k]; CACHE.idbN = (CACHE.idbN || 0) + 1;
+  idbGrava(M).then(() => { for (const k in pl.novos) CP.sz[k] = pl.novos[k].length; if (stMe() === pl.uid) cpTermina(pl); CACHE.inc = (CACHE.inc || 0) + 1 }).catch(() => { IDB.err++; cpFalhou() }) }
+function cpAgenda() { if (window.requestIdleCallback) requestIdleCallback(cacheFatia, { timeout: 3000 }); else setTimeout(cacheFatia, 800) }
+// leitura (abrir o app): índice v3 + partes, ou o formato antigo (v2, um só bloco)
+function cacheLe() {
+  const c = JSON.parse(LS.g("tk_cache") || "null"); if (!c) return null; if (c.v !== 3) return c.D ? c : null;
+  const Dx = {}, X = {};
+  if (c.loja === "idb" && !(CP.mem && CP.mem.uid === c.uid)) return null;
+  for (const k of c.parts || []) { const p = JSON.parse((c.loja === "idb" ? CP.mem.M[k] : LS.g("tk_cp_" + k)) || "null"); if (!p || p.u !== c.uid) return null; if (k.startsWith("d_")) Dx[k.slice(2)] = p.d; else X[k] = p.d }
+  const ex = []; for (const [m, n] of c.xo || []) { const L = X[m]; if (!L) return null; X[m + "#"] = X[m + "#"] || 0; for (let i = 0; i < n; i++) { const r = L[X[m + "#"]++]; if (r === undefined) return null; ex.push(r) } }
+  Dx.exec = ex; if (c.parcial) Dx.parcial = c.parcial; return { role: c.role, uid: c.uid, v: 3, t: c.t, D: Dx };
+}
+const cacheSave = () => { CP.sujo = true; if (!S.role || CACHE.pend) return; CACHE.pend = true; cpAgenda() };
+const cacheJa = () => { if (CACHE.pend || CP.sujo) cacheGrava(true) }; // ao esconder/sair: completo e na hora
 window.addEventListener("pagehide", cacheJa); document.addEventListener("visibilitychange", () => { if (document.hidden) cacheJa() });
 // ================= Realtime incremental (2026.12.11-26) =================
 // Antes: cada evento do Realtime chamava rtLater() → syncAll() → loadPro()/loadAluno() (recarga de ~35 consultas).
@@ -5996,13 +6167,16 @@ function rtiTira(k, id) { const i = D[k].findIndex(x => x.id === id); if (i >= 0
 function rtiAplica(p) {
   if (!S.role || !p) return;
   if (RTI.busy) { RTI.q.push(p); return } // carregamento completo em andamento: aplica depois, por cima do resultado
+  // 2026.12.12-29: exclusões chegam de todas as contas (o Supabase não filtra exclusão); id que não está aqui é ignorado
+  // sem contar como "rajada" (antes, exclusões em massa de outra conta podiam forçar recarga completa em todo mundo)
+  { const k0 = RTI_MAP[p.table], od0 = p.old || {}; if (p.eventType === "DELETE" && !(p.table === "alunos" && S.role === "aluno") && !(p.errors && p.errors.length) && od0.id && k0 && Array.isArray(D[k0]) && !D[k0].some(x => x.id === od0.id)) { RTI.ign = (RTI.ign || 0) + 1; return } }
   const now = Date.now(); RTI.fila = RTI.fila.filter(x => now - x < 2000); RTI.fila.push(now);
-  if (RTI.fila.length > 30) return rtiFallback("rajada de eventos");
+  if (RTI.fila.length > 120) return rtiFallback("rajada de eventos"); // 2026.12.12-29: era 30; com o filtro por conta, 40 treinos no pico (turma grande) não forçam mais recarga completa
   try {
     const t = p.table, ev = p.eventType, nw = p.new || {}, od = p.old || {};
     if (p.errors && p.errors.length) return rtiFallback("evento com erro");
     if (t === "personals") {
-      if (ev === "DELETE") return rtiFallback("personal apagado");
+      if (ev === "DELETE") { if (od.id && od.id !== (D.me || {}).id && od.id !== (D.pers || {}).id) return; return rtiFallback("personal apagado") }
       if (S.role === "pro" && D.me && nw.id === D.me.id) { D.me = Object.assign({}, D.me, nw); if (typeof applyEstilo === "function") try { applyEstilo() } catch (_) { } }
       else if (S.role === "aluno" && D.pers && nw.id === D.pers.id) { D.pers = Object.assign({}, D.pers, nw); if (typeof applyEstilo === "function") try { applyEstilo() } catch (_) { } }
       else return; return rtiOk();
@@ -6038,22 +6212,50 @@ function rtiRender() {
     if (editando || sujo) return; keep();
   }, 150);
 }
+// filtro do Realtime por tabela (2026.12.12-29). Colunas conferidas no banco: aluno_id / personal_id.
+// Aluno: o que é só dele por aluno_id; o que é da turma pelo personal dele. Personal: tabelas com personal_id.
+// Sem os dados de quem está logado (ainda carregando) → sem filtro, como antes.
+const RTF_AL = ["execucoes", "anamneses", "pagamentos", "resgates", "avaliacoes", "treinos", "periodizacoes", "atividades", "humor", "metas", "dietas", "bonus", "agua"];
+const RTF_TURMA = ["agenda", "notificacoes", "mural", "desafios", "premios"];
+function rtFiltro(t) {
+  if (LS.g("tk_rtf_off") === "1") return null; // desligar só o filtro: localStorage tk_rtf_off=1
+  const ok = v => typeof v === "string" && /^[0-9a-zA-Z-]{1,64}$/.test(v);
+  if (S.role === "aluno" && D.aluno) { const a = D.aluno.id, p = D.aluno.personal_id;
+    if (RTF_AL.includes(t) && ok(a)) return "aluno_id=eq." + a;
+    if (t === "alunos" && ok(a)) return "id=eq." + a;
+    if (RTF_TURMA.includes(t) && ok(p)) return "personal_id=eq." + p;
+    if (t === "personals" && ok(p)) return "id=eq." + p;
+    return null }
+  if (S.role === "pro" && D.me) { const m = D.me.id;
+    if (["alunos", "leads", "agenda", "notificacoes", "mural", "desafios", "premios"].includes(t) && ok(m)) return "personal_id=eq." + m;
+    if (t === "personals" && ok(m)) return "id=eq." + m;
+    return null }
+  return null;
+}
 function rtiSub() {
   try {
     const ch = sb.channel("tk-sync-" + (++RTI.tent)); RTI.ch = ch;
     // 2026.12.11-28 · etapa 6: o aluno não assina "leads" (não carrega, não pode ler pela RLS e rtiAplica já ignorava)
-    RTI.role = S.role; RT_TAB.filter(t => !(S.role === "aluno" && t === "leads")).forEach(t => ch.on("postgres_changes", { event: "*", schema: "public", table: t }, p => RTI.on ? rtiAplica(p) : rtLater()));
+    RTI.role = S.role; RTI.filt = 0; const hd = p => RTI.on ? rtiAplica(p) : rtLater();
+    RT_TAB.filter(t => !(S.role === "aluno" && t === "leads")).forEach(t => { const f = rtFiltro(t);
+      if (!f) return ch.on("postgres_changes", { event: "*", schema: "public", table: t }, hd);
+      // 2026.12.12-29: inclusões e alterações só do que é desta conta (o servidor descarta o resto antes de checar permissão);
+      // exclusões não aceitam filtro no Supabase → assinatura de exclusão sem filtro (só traz o id; o app ignora id que não tem)
+      RTI.filt++; ch.on("postgres_changes", { event: "INSERT", schema: "public", table: t, filter: f }, hd).on("postgres_changes", { event: "UPDATE", schema: "public", table: t, filter: f }, hd).on("postgres_changes", { event: "DELETE", schema: "public", table: t }, hd) });
     ch.subscribe(st => {
       const antes = RTI.st; RTI.st = st;
-      if (st === "SUBSCRIBED") { RTI.ok = true; if (antes !== "init" && antes !== "SUBSCRIBED") rtiFallback("reconectou") } // pega o que passou enquanto estava fora
+      if (st === "SUBSCRIBED") { if (RTI.ch !== ch) return; RTI.ok = true; RTI.fal = 0; clearTimeout(RTI.dT); RTI.dT = null; if (antes !== "init" && antes !== "SUBSCRIBED") { RECON.reconRti++; rtiFallback("reconectou") } else if (RECON.espera) reconSolta() } // pega o que passou enquanto estava fora
       else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") {
-        if (RTI.ch !== ch) return; RTI.ok = false; rtiFallback("canal " + st);
-        setTimeout(() => { if (RTI.ch !== ch) return; try { sb.removeChannel(ch) } catch (_) { } rtiSub() }, Math.min(60000, 5000 * RTI.tent));
+        if (RTI.ch !== ch || !RTI.ok && RTI.rsT) return; RTI.ok = false; RTI.fal = (RTI.fal || 0) + 1;
+        // 2026.12.12-29: sem carga completa na queda; a reconexão já recupera tudo. Se não voltar em 10 s, carrega mesmo assim.
+        if (!RTI.on) rtiFallback("canal " + st); else if (!RTI.dT) RTI.dT = setTimeout(() => { RTI.dT = null; if (!RTI.ok) { RTI.full++; RECON.espera = true; RECON.agend = true; reconSolta() } }, 10000); RTI.motivo = "canal " + st;
+        rtiResub(Math.min(60000, 4000 * RTI.fal) + Math.random() * 1500);
       }
     });
   } catch (e) { RTI.ok = false }
 }
 // volta para o app: só recarrega tudo se ficou fora mais de 1 min ou se o canal não está ativo
+function rtiResub(ms) { clearTimeout(RTI.rsT); const ch = RTI.ch; RTI.rsT = setTimeout(() => { RTI.rsT = null; if (RTI.ch !== ch) return; try { sb.removeChannel(ch) } catch (_) { } rtiSub() }, ms) }
 function rtiVolta() { const fora = RTI.hidAt && Date.now() - RTI.hidAt > 60000; RTI.hidAt = 0; if (!RTI.on || !RTI.ok || fora) rtLater() }
 document.addEventListener("visibilitychange", () => { if (document.hidden) RTI.hidAt = Date.now() });
 // carregamentos completos: guarda eventos que chegarem no meio e reaplica no fim (não perde alteração)
@@ -6071,23 +6273,25 @@ function offBar() {
   b.textContent = off ? "📴 Sem internet" + (n ? ` · ${n} treino${pl} aguardando envio` : " · mostrando os últimos dados salvos") : `⏳ ${n} treino${pl} aguardando envio`;
 }
 function cacheBoot(uid) {
-  try { const c = JSON.parse(LS.g("tk_cache") || "null"); if (!c || !c.D) return false; const dono = c.role === "aluno" ? c.D.aluno && c.D.aluno.user_id : c.D.me && c.D.me.id; if (!dono || dono !== uid || (c.role !== "aluno" && c.role !== "pro")) return false; D = c.D; S.role = c.role; go(c.role === "aluno" ? "aluno" : "inicio"); return true } catch (e) { return false }
+  try { const c = cacheLe(); if (!c || !c.D) return false; const dono = c.role === "aluno" ? c.D.aluno && c.D.aluno.user_id : c.D.me && c.D.me.id; if (!dono || dono !== uid || (c.role !== "aluno" && c.role !== "pro")) return false; D = c.D; S.role = c.role; go(c.role === "aluno" ? "aluno" : "inicio"); return true } catch (e) { return false }
 }
 function sessUid() { try { const k = Object.keys(localStorage).find(x => /^sb-.+-auth-token$/.test(x)); const v = k && JSON.parse(localStorage.getItem(k)); return (v && (v.user || (v.currentSession || {}).user || {}).id) || null } catch (e) { return null } }
 function offlineBoot() {
-  try { const c = JSON.parse(LS.g("tk_cache") || "null"); if (!c || !c.D) return false; const uid = sessUid(), dono = c.role === "aluno" ? c.D.aluno && c.D.aluno.user_id : c.D.me && c.D.me.id;
+  try { const c = cacheLe(); if (!c || !c.D) return false; const uid = sessUid(), dono = c.role === "aluno" ? c.D.aluno && c.D.aluno.user_id : c.D.me && c.D.me.id;
     if (!uid || !dono || dono !== uid || (c.role !== "aluno" && c.role !== "pro")) return false; D = c.D; S.role = c.role; offBar(); go(c.role === "aluno" ? "aluno" : "inicio"); return true } catch (e) { return false }
 }
 async function flushOut() {
   if (!navigator.onLine || flushOut.on) return; const q = outbox(); if (!q.length) return offBar(); flushOut.on = true; try { await flushOut2(q) } finally { flushOut.on = false } }
 async function flushOut2(q) { const rest = []; let ok = 0;
   const me = stMe(), falhas = []; for (const it of q) { if (it.uid && me && it.uid !== me) { rest.push(it); continue } const { error } = await comPrazo(sb.from(it.t).insert(it.row), 15000); if (!error || error.code === "23505") ok++; else if (isNet(error)) rest.push(it); else { it.n = (it.n || 0) + 1; it.err = String(error.message || error.code || "").slice(0, 120); if (it.n < 5) rest.push(it); else falhas.push(it) } }
-  { const novos = outbox().slice(q.length); LS.s("tk_out", JSON.stringify(rest.concat(novos))) } if (falhas.length) { try { const f = JSON.parse(LS.g("tk_out_falha") || "[]"); LS.s("tk_out_falha", JSON.stringify(f.concat(falhas).slice(-20))) } catch (e) { } toast("⚠️ " + falhas.length + " treino" + (falhas.length > 1 ? "s" : "") + " não foi aceito pelo servidor. Avise seu personal.") } offBar();
+  { const novos = outbox().slice(q.length); LS.s("tk_out", JSON.stringify(rest.concat(novos))) } if (falhas.length) { DIAG.outErr += falhas.length; try { const f = JSON.parse(LS.g("tk_out_falha") || "[]"); LS.s("tk_out_falha", JSON.stringify(f.concat(falhas).slice(-20))) } catch (e) { } toast("⚠️ " + falhas.length + " treino" + (falhas.length > 1 ? "s" : "") + " não foi aceito pelo servidor. Avise seu personal.") } offBar();
   if (ok) { toast("✓ " + ok + " treino" + (ok > 1 ? "s" : "") + " enviado" + (ok > 1 ? "s" : "")); if (S.role === "aluno") { await loadAluno(); render() } }
 }
 let rtOn = false, tick = 0;
 async function refreshMsgs(Lx) { // 2026.12.11-28: Lx = lista já atualizada pelo Realtime (sem consulta)
-  if (!S.role || (!Lx && !navigator.onLine)) return; let L; if (Lx) L = Lx; else { const cheio = ["chat", "msgs"].includes(S.view) || !D.msg.length, mx = D.msg.reduce((m, x) => x.criado_em > m ? x.criado_em : m, ""); const r = cheio ? await sb.from("mensagens").select("*") : await sb.from("mensagens").select("*").gt("criado_em", mx); if (r.error) return; MSG.cons++; L = cheio ? (r.data || []) : D.msg.concat((r.data || []).filter(x => !D.msg.some(y => y.id === x.id))) } const eu = S.role === "aluno" ? "aluno" : "personal", sig = L.length + ":" + L.filter(x => x.lida).length;
+  if (!S.role || (!Lx && !navigator.onLine)) return;
+  if (!Lx && RECON.agend && !rtBusy) { MSG.pend = true; RECON.pulMsg++; return } // 2026.12.12-29: a carga marcada já busca as mensagens
+  let L; if (Lx) L = Lx; else { const cheio = ["chat", "msgs"].includes(S.view) || !D.msg.length, mx = D.msg.reduce((m, x) => x.criado_em > m ? x.criado_em : m, ""); const r = cheio ? await sb.from("mensagens").select("*") : await sb.from("mensagens").select("*").gt("criado_em", mx); if (r.error) return; MSG.cons++; L = cheio ? (r.data || []) : D.msg.concat((r.data || []).filter(x => !D.msg.some(y => y.id === x.id))) } const eu = S.role === "aluno" ? "aluno" : "personal", sig = L.length + ":" + L.filter(x => x.lida).length;
   if (sig === D.msg.length + ":" + D.msg.filter(x => x.lida).length) return; const novos = L.filter(x => x.de !== eu && !D.msg.some(y => y.id === x.id)).length; D.msg = L;
   if (["chat", "msgs", "inicio", "aluno", "upd"].includes(S.view)) {
     const mt = $("#mt"), v = mt ? mt.value : "", foc = mt && document.activeElement === mt; render(); const m2 = $("#mt"); if (m2) { m2.value = v; if (foc) m2.focus() } if (S.view === "chat") window.scrollTo(0, document.body.scrollHeight)
@@ -6109,14 +6313,17 @@ function msgAplica(p) {
   } catch (e) { refreshMsgs().catch(() => { }) }
 }
 function msgMarcaLidas() { if (S.view !== "chat" || !navigator.onLine) return; const eu = S.role === "aluno" ? "aluno" : "personal", ids = D.msg.filter(x => x.de !== eu && !x.lida && !MSG.lidas.has(x.id)).map(x => x.id); if (!ids.length) return; ids.forEach(i => MSG.lidas.add(i)); sb.from("mensagens").update({ lida: true }).in("id", ids).then(() => { }) }
+function msgResub(ms) { clearTimeout(MSG.rsT); const ch = MSG.ch; MSG.rsT = setTimeout(() => { MSG.rsT = null; if (MSG.ch !== ch) return; try { sb.removeChannel(ch) } catch (_) { } msgSub() }, ms) }
 function subRealtime() { if (rtOn) return; rtOn = true; msgSub() }
 function msgSub() {
   try {
     const ch = sb.channel("msgs" + (MSG.tent++ ? "-" + MSG.tent : "")); MSG.ch = ch;
-    ch.on("postgres_changes", { event: "*", schema: "public", table: "mensagens" }, msgAplica).subscribe(st => {
+    const fa = S.role === "aluno" && D.aluno && LS.g("tk_rtf_off") !== "1" && /^[0-9a-zA-Z-]{1,64}$/.test(String(D.aluno.id)) ? "aluno_id=eq." + D.aluno.id : null; MSG.filt = !!fa;
+    (fa ? ch.on("postgres_changes", { event: "INSERT", schema: "public", table: "mensagens", filter: fa }, msgAplica).on("postgres_changes", { event: "UPDATE", schema: "public", table: "mensagens", filter: fa }, msgAplica).on("postgres_changes", { event: "DELETE", schema: "public", table: "mensagens" }, msgAplica)
+      : ch.on("postgres_changes", { event: "*", schema: "public", table: "mensagens" }, msgAplica)).subscribe(st => {
       const antes = MSG.st; MSG.st = st;
-      if (st === "SUBSCRIBED") { MSG.ok = true; if (antes !== "init" && antes !== "SUBSCRIBED") refreshMsgs().catch(() => { }) } // recupera o que chegou enquanto estava fora
-      else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") { if (MSG.ch !== ch) return; MSG.ok = false; setTimeout(() => { if (MSG.ch !== ch) return; try { sb.removeChannel(ch) } catch (_) { } msgSub() }, Math.min(60000, 5000 * MSG.tent)) }
+      if (st === "SUBSCRIBED") { if (MSG.ch !== ch) return; MSG.ok = true; MSG.fal = 0; if (antes !== "init" && antes !== "SUBSCRIBED") { RECON.reconMsg++; refreshMsgs().catch(() => { }) } } // recupera o que chegou enquanto estava fora
+      else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") { if (MSG.ch !== ch || !MSG.ok && MSG.rsT) return; MSG.ok = false; MSG.fal = (MSG.fal || 0) + 1; msgResub(Math.min(60000, 4000 * MSG.fal) + Math.random() * 1500) }
     });
   } catch (e) { MSG.ok = false }
 }
@@ -6126,7 +6333,7 @@ setInterval(() => { if (!S.role || document.hidden || !navigator.onLine) return;
   if (tick % 12 === 0 && outbox().length) flushOut().catch(() => { }) }, 5000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) { MSG.hidAt = Date.now(); return } if (S.role && MSG.hidAt && Date.now() - MSG.hidAt > 60000) refreshMsgs().catch(() => { }); MSG.hidAt = 0 });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.role && outbox().length) flushOut().catch(() => { }) });
-window.addEventListener("online", () => { offBar(); flushOut().catch(() => { }); refreshMsgs().catch(() => { }) });
+window.addEventListener("online", () => { offBar(); flushOut().catch(() => { }); refreshMsgs().catch(() => { }); if (S.role) { if (RTI.ch && !RTI.ok && RTI.rsT) rtiResub(800 + Math.random() * 1200); if (MSG.ch && !MSG.ok && MSG.rsT) msgResub(800 + Math.random() * 1200) } });
 window.addEventListener("offline", offBar);
 document.addEventListener("DOMContentLoaded", offBar);
 
@@ -6666,7 +6873,7 @@ async function A(act, t) {
     case "otp": { const em = val("em").toLowerCase(); if (!em) return toast("Digite seu e-mail"); const { error } = await sb.auth.signInWithOtp({ email: em }); if (error) return toast("Não foi possível enviar o código."); S.email = em; S.auth = "code"; return go("auth") }
     case "verify": { const { error } = await sb.auth.verifyOtp({ email: S.email, token: val("cd"), type: "email" }); if (error) return toast("Código inválido ou expirado."); return entrar() }
     case "sair": { const me = stMe(); if (me) { if (navigator.onLine) { try { await flushOut() } catch (_) { } } const q = outbox(), mine = q.filter(it => !it.uid || it.uid === me); if (mine.length) { if (!confirm(`Você tem ${mine.length} registro${mine.length > 1 ? "s" : ""} de treino ainda não enviado${mine.length > 1 ? "s" : ""}. Eles ficam guardados neste aparelho e são enviados quando você entrar de novo nesta conta. Sair mesmo assim?`)) return; LS.s("tk_out", JSON.stringify(q.map(it => it.uid ? it : Object.assign(it, { uid: me })))) } } }
-      LS.d("tk_swap"); S.tour = null; tourDraw(); document.querySelectorAll("#anivov,.motov,.novtoast").forEach(x => x.remove()); S.lg = null; S.amsg = []; S.aiPlan = null; CACHE.pend = false; LS.d("tk_cache"); LS.d("tk_run"); LS.d("tk_run_id"); await sb.auth.signOut(); D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agenda: [], videos: [], aval: [], anam: [], notif: [], premios: [], resg: [], bonus: [], pag: [], modelos: [], desaf: [], parc: [], msg: [], ativ: [], metas: [], humor: [], mural: [], reac: [], rank: [], agua: [], dieta: [], pers: null, aluno: null }; S.role = null; return go("boas");
+      LS.d("tk_swap"); S.tour = null; tourDraw(); document.querySelectorAll("#anivov,.motov,.novtoast").forEach(x => x.remove()); S.lg = null; S.amsg = []; S.aiPlan = null; CACHE.pend = false; cacheLimpa(); LS.d("tk_run"); LS.d("tk_run_id"); await sb.auth.signOut(); D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agenda: [], videos: [], aval: [], anam: [], notif: [], premios: [], resg: [], bonus: [], pag: [], modelos: [], desaf: [], parc: [], msg: [], ativ: [], metas: [], humor: [], mural: [], reac: [], rank: [], agua: [], dieta: [], pers: null, aluno: null }; S.role = null; return go("boas");
     case "soon": return toast("Em breve: " + d.t);
     case "home": S.home = d.h; return render();
     case "rp": S.rp = +d.p; return render();
@@ -7237,7 +7444,7 @@ async function A(act, t) {
       if (S.excEnv) return; S.excEnv = 1; toast("Excluindo…");
       let msg = null; try { const { data, error } = await sb.functions.invoke("excluir-conta", { body: { confirmo: "EXCLUIR" } }); if (error) { try { msg = (await error.context.json()).error } catch (_) { msg = "Sem conexão. Tente de novo." } } else if (!data || !data.ok) msg = (data && data.error) || "Não consegui excluir agora." } catch (_) { msg = "Sem conexão. Tente de novo." }
       S.excEnv = 0; if (msg) return toast(msg);
-      try { CACHE.pend = false; LS.d("tk_last"); LS.d("tk_cache"); LS.d("tk_run"); LS.d("tk_run_id"); LS.d("tk_out") } catch (_) { }
+      try { CACHE.pend = false; LS.d("tk_last"); cacheLimpa(); LS.d("tk_run"); LS.d("tk_run_id"); LS.d("tk_out") } catch (_) { }
       try { await sb.auth.signOut() } catch (_) { }
       alert("Sua conta foi excluída. Obrigado por ter usado o app."); location.replace(location.pathname); return;
     }
@@ -7266,10 +7473,15 @@ async function A(act, t) {
         S.swEnv = 0; if (eu === "p") { toast("Entre de novo com a conta de aluno."); return swModal() } return toast("Não consegui voltar. Entre de novo na conta de personal.");
       }
       const n = r.data.session; w[outro] = Object.assign({}, w[outro], { at: n.access_token, rt: n.refresh_token }); swSet(w);
-      try { CACHE.pend = false; LS.d("tk_cache"); LS.s("tk_last", JSON.stringify({ role: outro === "a" ? "aluno" : "pro", email: n.user.email })) } catch (_) { }
+      try { CACHE.pend = false; cacheLimpa(); LS.s("tk_last", JSON.stringify({ role: outro === "a" ? "aluno" : "pro", email: n.user.email })) } catch (_) { }
       location.replace(location.pathname); return;
     }
     case "dzleg": S.dzleg = 1; return keep();
+    case "dgcheca": S.dgI = dgIntegridade(); return keep();
+    case "dgcopia": { const t = JSON.stringify(dgRelatorio(), null, 1); try { await navigator.clipboard.writeText(t); toast("Relatório copiado") } catch (e) { toast("Não deu para copiar neste aparelho.") } return }
+    case "mumais": S.mumax = (S.mumax || 40) + 40; return keep();
+    case "dzrkall": S.dzrkall = d.id; return keep();
+    case "dzlegall": S.dzlegall = Object.assign({}, S.dzlegall, { [d.id]: 1 }); return keep();
     case "dznovo": S.dz = dzNovo(); return go("dznovo");
     case "dzvolta": dzLer(); if (S.dz && S.dz.st > 1) { S.dz.st--; render(); return scrollTo(0, 0) } S.dz = null; return go("desafios");
     case "dztipo": dzLer(); { const T = DZ_TIPOS.find(t => t[0] === d.v); if (T && S.dz.tipo !== d.v) { S.dz.tipo = d.v; S.dz.meta = T[5] } } return keep();
@@ -7594,6 +7806,7 @@ document.addEventListener("change", async ev => {
   let data; try { data = (await sb.auth.getSession()).data } catch (e) { data = { session: null } }
   if (REC) { S.recov = true; return go("senha") }
   if (/error_code=|error=access_denied/.test(location.hash)) { const exp = /otp_expired|expired|invalid/i.test(decodeURIComponent(location.hash)); try { history.replaceState(null, "", location.pathname + location.search) } catch (e) { } if (!data || !data.session) { S.role = "aluno"; S.auth = "forgot"; S.fsent = null; go("auth"); return setTimeout(() => toast(exp ? "Esse link já foi usado ou venceu. Peça um novo aqui e use só o último e-mail." : "Não foi possível abrir o link. Peça um novo."), 400) } }
+  await cachePrep(); // 2026.12.12-29: cache grande no IndexedDB → carrega antes (rápido; nada muda para cache no localStorage)
   if (!navigator.onLine && offlineBoot()) return;
   const q1 = new URLSearchParams(location.search);
   if (q1.get("acesso") && !data.session) { S.role = "aluno"; S.auth = "signup"; S.preCd = q1.get("acesso"); S.preEm = q1.get("e") || ""; LS.s("tk_claim", S.preCd); history.replaceState(null, "", location.pathname); return go("auth") }
