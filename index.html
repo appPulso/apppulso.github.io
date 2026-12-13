@@ -940,7 +940,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.12-30";
+const VERSAO = "2026.12.12-31";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -992,7 +992,7 @@ function qBase(t) { const q = sb.from(t).select("*"), c = JAN[t]; if (!c) return
 const PAG = 1000, PAG_INFO = {};
 // 2026.12.12-30 · paginação além de 1000 linhas (limite do servidor)
 // · tabelas com id: página 0 já ordenada por id (não é buscada duas vezes). O resto é lido por "id maior que o último"
-//   (keyset), dividido em 4 faixas do id (uuid aleatório → faixas do mesmo tamanho) lidas ao mesmo tempo.
+//   (keyset); id uuid → 4 faixas com limites uuid completos, lidas ao mesmo tempo; outro tipo → keyset sequencial.
 //   Inclusão ou exclusão no meio da leitura não desloca páginas (não pula nem repete linha); o que entra depois
 //   chega pelo Realtime, que fica em fila enquanto a carga completa roda.
 // · tabelas sem id (desafio_part, ranking): ordem pelas colunas da chave, uma página por vez.
@@ -1001,6 +1001,7 @@ const PAG = 1000, PAG_INFO = {};
 // · ordem final: por criado_em quando a tabela tem esse campo (igual para conta pequena e grande), senão pela chave.
 const QT_CHAVE = { desafio_part: ["desafio_id", "aluno_id"], ranking: ["aluno_id"] };
 const QT = { pags: 0, faixas: 0, err: 0 };
+const QT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, QT_LIM = ["40000000-0000-0000-0000-000000000000", "80000000-0000-0000-0000-000000000000", "c0000000-0000-0000-0000-000000000000"];
 async function qTudo(mk, nome) {
   const ch = QT_CHAVE[nome] || ["id"], ordena = q => ch.reduce((q2, c) => q2.order(c), q);
   const fim = L => { if (L.length && L[0].criado_em !== undefined) L.sort((a, b) => String(a.criado_em || "").localeCompare(String(b.criado_em || "")) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0)); if (nome) PAG_INFO[nome] = L.length; return { data: L, error: null } };
@@ -1009,15 +1010,22 @@ async function qTudo(mk, nome) {
   if (r.data.length < PAG) return fim(r.data.slice());
   const all = r.data.slice(), vistos = new Set(), kk = x => ch.map(c => x[c]).join("|"); all.forEach(x => vistos.add(kk(x)));
   const add = L => { for (const x of L) { const k = kk(x); if (!vistos.has(k)) { vistos.add(k); all.push(x) } } };
-  if (ch.length !== 1 || ch[0] !== "id" || typeof all[0].id !== "string") { // sem id texto: página a página pela ordem da chave
+  if (ch.length !== 1 || ch[0] !== "id") { // chave composta: página a página pela ordem da chave
     for (let i = PAG; i < 2000000; i += PAG) { const p = await ordena(mk()).range(i, i + PAG - 1); QT.pags++; if (p.error) { QT.err++; return { data: null, error: p.error } } add(p.data || []); if (!p.data || p.data.length < PAG) break }
     return fim(all);
   }
-  const ult = all[all.length - 1].id, B = ["4", "8", "c"], fx = [];
-  { let de = ult, aberto = false; for (const b of B) { if (b > ult) { fx.push({ de, ate: b, gt: !aberto }); de = b; aberto = true } } fx.push({ de, ate: null, gt: !aberto }) }
+  // 2026.12.12-31 · limites das faixas são uuid completos e válidos (o Postgres recusa "4", "8", "c" numa coluna uuid).
+  // Só divide em faixas quando todos os ids da 1ª página são uuid; qualquer outro tipo (número, texto) segue
+  // keyset sequencial simples (id > último lido), que usa a ordem do próprio banco e não precisa de limites.
+  // Ordem do uuid no Postgres = ordem dos bytes = ordem do texto hexadecimal em minúsculas.
+  const ehUuid = all.every(x => typeof x.id === "string" && QT_UUID.test(x.id)), fx = [];
+  if (ehUuid) { const ult = all[all.length - 1].id.toLowerCase(); let de = all[all.length - 1].id, aberto = false; for (const b of QT_LIM) { if (b > ult) { fx.push({ de, ate: b, gt: !aberto }); de = b; aberto = true } } fx.push({ de, ate: null, gt: !aberto }) }
+  else fx.push({ de: all[all.length - 1].id, ate: null, gt: true });
   QT.faixas += fx.length;
-  const leFaixa = async f => { let cur = f.de, gt = f.gt; for (let n = 0; n < 5000; n++) { let q = ordena(mk()); q = gt ? q.gt("id", cur) : q.gte("id", cur); if (f.ate) q = q.lt("id", f.ate); const p = await q.range(0, PAG - 1); QT.pags++; if (p.error) throw p.error; const L = p.data || []; add(L); if (L.length < PAG) return; cur = L[L.length - 1].id; gt = true } };
-  try { await Promise.all(fx.map(leFaixa)) } catch (e) { QT.err++; return { data: null, error: e } }
+  // falha em qualquer faixa → as outras param antes da próxima página (não seguem baixando em segundo plano)
+  let parou = null;
+  const leFaixa = async f => { let cur = f.de, gt = f.gt; for (let n = 0; n < 5000; n++) { if (parou) return; let q = ordena(mk()); q = gt ? q.gt("id", cur) : q.gte("id", cur); if (f.ate) q = q.lt("id", f.ate); const p = await q.range(0, PAG - 1); QT.pags++; if (parou) return; if (p.error) { parou = p.error; throw p.error } const L = p.data || []; add(L); if (L.length < PAG) return; cur = L[L.length - 1].id; gt = true } };
+  try { await Promise.all(fx.map(leFaixa)) } catch (e) { parou = parou || e; QT.err++; return { data: null, error: e } }
   return fim(all);
 }
 function qJan(t) { return qTudo(() => qBase(t), t) }
@@ -6201,9 +6209,15 @@ const cpGen = () => Date.now().toString(36) + "-" + Math.random().toString(36).s
 const cpGenT = g => parseInt(String(g || "").split("-")[0], 36) || 0;
 function cpHash(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) } return (h >>> 0).toString(36) + "." + t.length }
 function cpMan() { try { const c = JSON.parse(LS.g("tk_cache") || "null"); return c && c.v === 4 ? c : null } catch (_) { return null } }
+function cpManQq() { try { const c = JSON.parse(LS.g("tk_cache") || "null"); return c && (c.v === 4 || c.v === 3 || c.D) ? c : null } catch (_) { return null } } // índice de qualquer versão
+// chaves do localStorage que o índice atual usa (v4: as da geração; v3: tk_cp_<parte>) — nunca apagadas antes do commit de outro índice
+function cpUsadasLS(c) { c = c === undefined ? cpManQq() : c; if (!c) return new Set(); if (c.v === 4) return new Set(Object.values(c.P || {}).map(p => p.k)); if (c.v === 3 && c.loja !== "idb") return new Set((c.parts || []).map(k => "tk_cp_" + k)); return new Set() }
 const cpChaveLS = (g, k) => "tk_cp_" + g + "_" + k;
 // abertura do app: se o cache está no IndexedDB, carrega as partes da geração válida para a memória
-async function cachePrep() { try { const c = cpMan(); if (!c || c.loja !== "idb") return; const ks = Object.values(c.P || {}).map(p => p.k); const M = await idbLe(ks); CP.mem = { uid: c.uid, g: c.g, M } } catch (e) { CP.mem = null } }
+// 2026.12.12-31: aceita também o índice v3 da versão 29 (partes gravadas com o nome puro, ex. "d_alunos")
+async function cachePrep() { try { const c = cpManQq(); if (!c || c.loja !== "idb") return;
+  if (c.v === 4) { const ks = Object.values(c.P || {}).map(p => p.k); const M = await idbLe(ks); CP.mem = { uid: c.uid, g: c.g, M } }
+  else if (c.v === 3) { const M = await idbLe(c.parts || []); CP.mem = { uid: c.uid, v: 3, M } } } catch (e) { CP.mem = null } }
 const CP_STRIP = new WeakMap();
 function cpStrip(e, lim) { if (!(e && e.data && e.data < lim && (e.cargas || e.ajuste))) return e; let c = CP_STRIP.get(e); if (!c) { c = Object.assign({}, e, { cargas: undefined, ajuste: undefined }); CP_STRIP.set(e, c) } return c }
 function cpPartes(nivel) {
@@ -6224,7 +6238,7 @@ function cpPlano(tudo) {
       if (tudo || mud || !ant || cpMudou(k, P[k])) { const t = JSON.stringify({ u: uid, r: S.role, g, n: k, d: P[k] }), h = cpHash(t.slice(t.indexOf(',"n":'))); if (!mud && ant && ant.h === h) { total += ant.n; continue } novos[k] = t; H[k] = { h, n: t.length }; total += t.length }
       else total += ant.n }
     return { uid, role: S.role, g, nv, P, xo, novos, H, total, loja, base } };
-  if (!(CP.loja === "idb" && !tudo)) for (let nv = base && base.loja === "ls" ? (base.parcial || 0) : 0; nv <= 2; nv++) { const pl = monta(nv, "ls"); if (pl.total <= CACHE_MAX) return pl }
+  if (!(CP.loja === "idb" && !tudo) && !CP.forcaIdb) for (let nv = base && base.loja === "ls" ? (base.parcial || 0) : 0; nv <= 2; nv++) { const pl = monta(nv, "ls"); if (pl.total <= CACHE_MAX) return pl }
   if (!window.indexedDB || IDB.err > 2) return null;
   return monta(0, "idb");
 }
@@ -6232,23 +6246,32 @@ function cpManifesto(pl) { const P = {}; for (const k in pl.P) P[k] = pl.novos[k
   return { v: 4, role: pl.role, uid: pl.uid, g: pl.g, t: Date.now(), parcial: pl.nv || 0, loja: pl.loja, xo: pl.xo, P } }
 // commit: troca o índice e só então apaga o que ficou sem uso
 function cpTermina(pl) {
-  const man = cpManifesto(pl), usa = new Set(Object.values(man.P).map(p => p.k));
-  localStorage.setItem("tk_cache", JSON.stringify(man)); CP.man = man;
+  const man = cpManifesto(pl), usa = new Set(Object.values(man.P).map(p => p.k)), ant = cpManQq(), lojaAnt = ant ? (ant.loja || "ls") : CP.loja;
+  localStorage.setItem("tk_cache", JSON.stringify(man)); CP.man = man; CACHE.velho = false; // commit: daqui em diante o índice novo vale
   Object.keys(localStorage).forEach(k => { if (k.startsWith("tk_cp_") && !usa.has(k)) localStorage.removeItem(k) });
   if (pl.loja === "idb") { CP.mem = { uid: pl.uid, g: pl.g, M: Object.assign({}, CP.mem && CP.mem.uid === pl.uid ? CP.mem.M : {}) }; for (const k in pl.novos) CP.mem.M[man.P[k].k] = pl.novos[k]; for (const k of Object.keys(CP.mem.M)) if (!usa.has(k)) delete CP.mem.M[k] }
-  if (pl.loja === "ls" && CP.loja === "idb") idbLimpa();
-  else if (pl.loja === "idb") { const gt = cpGenT(pl.g); idbChaves().then(ks => { const sobra = ks.filter(k => !usa.has(k) && cpGenT(String(k).split(":")[0]) <= gt); if (sobra.length) return idbGrava({}, sobra) }).catch(() => { }) } // só gerações anteriores (outra aba pode estar gravando uma mais nova)
+  if (pl.loja === "ls" && (CP.loja === "idb" || lojaAnt === "idb")) idbLimpa();
+  else if (pl.loja === "idb") { const gt = cpGenT(pl.g); idbChaves().then(ks => { const sobra = ks.filter(k => !usa.has(k) && (!String(k).includes(":") || cpGenT(String(k).split(":")[0]) <= gt)); if (sobra.length) return idbGrava({}, sobra) }).catch(() => { }) } // partes v3 (sem geração) e gerações anteriores; outra aba pode estar gravando uma mais nova
   for (const k in pl.P) cpSnap(k, pl.P[k]); CP.uid = pl.uid; CP.role = pl.role; CP.nivel = pl.nv; CP.loja = pl.loja; CACHE.nivel = pl.nv; CACHE.kb = Math.round(pl.total / 1024); CACHE.n++; CACHE.g = pl.g;
 }
 // limpa partes soltas no localStorage (sobras de gravação interrompida): tudo tk_cp_ que o índice atual não usa
-function cpSobras() { const c = cpMan(), usa = new Set(c ? Object.values(c.P || {}).map(p => p.k) : []), fila = CP.fila ? new Set(Object.keys(CP.fila.pl.novos).map(k => cpChaveLS(CP.fila.pl.g, k))) : null; Object.keys(localStorage).forEach(k => { if (k.startsWith("tk_cp_") && !usa.has(k) && !(fila && fila.has(k))) localStorage.removeItem(k) }) }
+function cpSobras() { const usa = cpUsadasLS(), fila = CP.fila ? new Set(Object.keys(CP.fila.pl.novos).map(k => cpChaveLS(CP.fila.pl.g, k))) : null; Object.keys(localStorage).forEach(k => { if (k.startsWith("tk_cp_") && !usa.has(k) && !(fila && fila.has(k))) localStorage.removeItem(k) }) }
 function cpDesfaz(pl) { if (pl && pl.loja === "ls") for (const k in pl.novos) try { localStorage.removeItem(cpChaveLS(pl.g, k)) } catch (_) { } }
-function cpFalhou(pl) { CACHE.err++; cpDesfaz(pl); cacheLimpa() } // não coube: melhor sem cache do que cache velho
-function cacheLimpa() { CP.loja = "ls"; CP.mem = null; CP.man = null; idbLimpa(); try { localStorage.removeItem("tk_cache"); Object.keys(localStorage).forEach(k => { if (k.startsWith("tk_cp_")) localStorage.removeItem(k) }) } catch (_) { } CP.prev = {}; CP.uid = null; CP.fila = null }
+// 2026.12.12-31 · falha ao gravar uma geração nova: apaga só as partes novas (incompletas). O índice antigo nunca
+// foi trocado, então a geração anterior continua inteira e válida → é mantida se for do mesmo usuário e perfil
+// (abre offline com os dados da última gravação boa). Só limpa tudo se o cache antigo for de outra conta/perfil.
+function cpFalhou(pl) { CACHE.err++; cpDesfaz(pl); const c = cpManQq(), uid = stMe();
+  if (c && uid && c.uid === uid && c.role === S.role) { CACHE.velho = true; CACHE.preservado = (CACHE.preservado || 0) + 1; CP.prev = {}; CP.fila = null; return }
+  cacheLimpa() }
+const cpCheio = e => !!e && (e.name === "QuotaExceededError" || e.code === 22 || e.code === 1014 || /quota/i.test(String(e.message || e.name || "")));
+// localStorage sem espaço para a geração nova (a antiga ainda ocupa o lugar): grava a geração no IndexedDB;
+// o commit troca o índice e só então as partes antigas do localStorage são apagadas.
+function cpTentaIdb(pl, e) { cpDesfaz(pl); if (!cpCheio(e) || !window.indexedDB || IDB.err > 2) return false; CP.forcaIdb = true; let p2 = null; try { p2 = cpPlano(true) } catch (_) { } if (!p2 || p2.loja !== "idb") return false; CACHE.paraIdb = (CACHE.paraIdb || 0) + 1; cpIdb(p2); return true }
+function cacheLimpa() { CP.loja = "ls"; CP.mem = null; CP.forcaIdb = false; CACHE.velho = false; CP.man = null; idbLimpa(); try { localStorage.removeItem("tk_cache"); Object.keys(localStorage).forEach(k => { if (k.startsWith("tk_cp_")) localStorage.removeItem(k) }) } catch (_) { } CP.prev = {}; CP.uid = null; CP.fila = null }
 // gravação completa e na hora (sair do app / esconder)
 function cacheGrava(tudo) {
   CACHE.pend = false; if (CP.fila) { cpDesfaz(CP.fila.pl); CP.fila = null } if (!S.role) return; const t0 = performance.now(); let pl = null;
-  try { cpSobras(); pl = cpPlano(tudo !== false); if (!pl) { cpFalhou(); return } if (pl.loja === "idb") { cpIdb(pl); CP.sujo = false } else { for (const k in pl.novos) localStorage.setItem(cpChaveLS(pl.g, k), pl.novos[k]); cpTermina(pl); CP.sujo = false } } catch (e) { cpFalhou(pl) }
+  try { cpSobras(); pl = cpPlano(tudo !== false); if (!pl) { cpFalhou(); return } if (pl.loja === "idb") { cpIdb(pl); CP.sujo = false } else { for (const k in pl.novos) localStorage.setItem(cpChaveLS(pl.g, k), pl.novos[k]); cpTermina(pl); CP.sujo = false } } catch (e) { if (!(pl && pl.loja === "ls" && cpTentaIdb(pl, e))) cpFalhou(pl); else CP.sujo = false }
   CACHE.ms = Math.round(performance.now() - t0); CACHE.msMax = Math.max(CACHE.msMax || 0, CACHE.ms);
 }
 // gravação incremental em fatias ociosas: só as partes que mudaram, em chaves novas; commit no fim
@@ -6260,7 +6283,7 @@ function cacheFatia(dl) {
     const F = CP.fila;
     while (F.ks.length) { const k = F.ks.shift(); localStorage.setItem(cpChaveLS(F.pl.g, k), F.pl.novos[k]); if (dl && dl.timeRemaining && dl.timeRemaining() < 4 && F.ks.length) break }
     if (!F.ks.length) { if (stMe() === F.pl.uid && S.role === F.pl.role) cpTermina(F.pl); else cpDesfaz(F.pl); CP.fila = null; CACHE.pend = false; CACHE.inc = (CACHE.inc || 0) + 1 }
-  } catch (e) { const pl = CP.fila && CP.fila.pl; CP.fila = null; CACHE.pend = false; cpFalhou(pl) }
+  } catch (e) { const pl = CP.fila && CP.fila.pl; CP.fila = null; CACHE.pend = false; if (!(pl && pl.loja === "ls" && cpTentaIdb(pl, e))) cpFalhou(pl) }
   const ms = performance.now() - t0; CACHE.ms = Math.round(ms); CACHE.msMax = Math.max(CACHE.msMax || 0, CACHE.ms); CACHE.fat = (CACHE.fat || 0) + 1;
   if (CACHE.pend) cpAgenda();
 }
@@ -6269,8 +6292,8 @@ function cpIdb(pl) {
   if (CP.idbBusy) { CP.idbPend = true; return } CP.idbBusy = true; CACHE.idbN = (CACHE.idbN || 0) + 1;
   const M = {}; for (const k in pl.novos) M[pl.g + ":" + k] = pl.novos[k];
   const fim = () => { CP.idbBusy = false; if (CP.idbPend) { CP.idbPend = false; CP.sujo = true; cpAgendaIdb() } };
-  idbGrava(M).then(() => { if (stMe() === pl.uid && S.role === pl.role) { try { cpTermina(pl); CACHE.inc = (CACHE.inc || 0) + 1 } catch (e) { cpFalhou() } } else idbGrava({}, Object.keys(M)).catch(() => { }); fim() })
-    .catch(() => { IDB.err++; idbGrava({}, Object.keys(M)).catch(() => { }); cpFalhou(); fim() });
+  idbGrava(M).then(() => { if (stMe() === pl.uid && S.role === pl.role) { try { cpTermina(pl); CACHE.inc = (CACHE.inc || 0) + 1 } catch (e) { idbGrava({}, Object.keys(M)).catch(() => { }); cpFalhou() } } else idbGrava({}, Object.keys(M)).catch(() => { }); fim() })
+    .catch(() => { IDB.err++; CP.forcaIdb = false; idbGrava({}, Object.keys(M)).catch(() => { }); cpFalhou(); fim() }); // transação abortada: nada da geração nova ficou valendo; desvio para o IndexedDB desligado
 }
 function cpAgendaIdb() { if (!CACHE.pend) { CACHE.pend = true; cpAgenda() } }
 function cpAgenda() { if (window.requestIdleCallback) requestIdleCallback(cacheFatia, { timeout: 3000 }); else setTimeout(cacheFatia, 800) }
@@ -6283,8 +6306,11 @@ function cacheLe() {
     for (const k in c.P || {}) { const ref = c.P[k], raw = c.loja === "idb" ? CP.mem.M[ref.k] : LS.g(ref.k); if (!raw || raw.length !== ref.n) return null; const p = JSON.parse(raw);
       if (!p || p.u !== c.uid || p.r !== c.role || p.n !== k || p.g !== ref.g) return null; if (k.startsWith("d_")) Dx[k.slice(2)] = p.d; else X[k] = p.d }
   } else {
-    if (c.loja === "idb") return null; // formato antigo no IndexedDB: abre pela internet e regrava no formato novo
-    for (const k of c.parts || []) { const p = JSON.parse(LS.g("tk_cp_" + k) || "null"); if (!p || p.u !== c.uid) return null; if (k.startsWith("d_")) Dx[k.slice(2)] = p.d; else X[k] = p.d }
+    // v3 (versão 29): no localStorage (tk_cp_<parte>) ou no IndexedDB (chave = nome da parte, carregada pelo cachePrep)
+    if (c.role !== "aluno" && c.role !== "pro") return null;
+    if (c.loja === "idb" && !(CP.mem && CP.mem.v === 3 && CP.mem.uid === c.uid)) return null;
+    for (const k of c.parts || []) { const raw = c.loja === "idb" ? CP.mem.M[k] : LS.g("tk_cp_" + k); if (typeof raw !== "string") return null; const p = JSON.parse(raw); if (!p || p.u !== c.uid) return null; if (k.startsWith("d_")) Dx[k.slice(2)] = p.d; else X[k] = p.d }
+    const dono = c.role === "aluno" ? Dx.aluno && Dx.aluno.user_id : Dx.me && Dx.me.id; if (dono !== c.uid) return null;
   }
   const ex = []; for (const [m, n] of c.xo || []) { const L = X[m]; if (!L) return null; X[m + "#"] = X[m + "#"] || 0; for (let i = 0; i < n; i++) { const r = L[X[m + "#"]++]; if (r === undefined) return null; ex.push(r) } }
   Dx.exec = ex; if (c.parcial) Dx.parcial = c.parcial; return { role: c.role, uid: c.uid, v: c.v, t: c.t, D: Dx };
