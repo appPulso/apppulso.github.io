@@ -932,7 +932,8 @@ const LIB = {"Peito":["Supino reto","Supino reto pegada aberta","Supino reto com
 const LIBC = new Set();
 const OBJ = ["Emagrecimento","Estética e hipertrofia","Condicionamento","Saúde e mobilidade"];
 const opts = (a, c) => a.map(x => `<option${x === c ? " selected" : ""}>${esc(x)}</option>`).join("");
-const fail = e => { toast("Não foi possível concluir: " + (e && e.message ? e.message : "tente de novo")); throw e };
+const acessoMsg = e => { const m = String((e && e.message) || ""); if (/teste terminou|limite é de 5|pulso_ativo|pulso_exec/i.test(m)) return /limite é de 5/.test(m) ? "No teste grátis o limite é de 5 alunos. Assine um plano para cadastrar mais." : S.role === "aluno" ? "Seu acesso está só para consulta. Fale com seu personal para renovar." : "Seu acesso está só para consulta. Assine um plano para voltar a editar."; return "" };
+const fail = e => { const a = acessoMsg(e); if (a) { toast(a); if (S.role === "pro") setTimeout(() => go("assin"), 900) } else toast("Não foi possível concluir: " + (e && e.message ? e.message : "tente de novo")); throw e };
 const run = async p => { const { data, error } = await p; if (error) fail(error); return data };
 
 const S = { view: "boas", role: null, home: "inicio", filter: "ativos", lk: "link", sel: null, ft: null, ex: 0, reord: false, auth: "login", fr: 0, ftx: "", w: null, wt: null, runT: null };
@@ -940,7 +941,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.12-31";
+const VERSAO = "2026.12.13-33";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -968,7 +969,7 @@ async function loadPro() {
   D.agenda.sort((a, b) => a.inicio.localeCompare(b.inicio)); cacheSave();
 }
 async function loadAluno() {
-  iaCfgLoad(); if (!loadAluno.v) { loadAluno.v = 1; sb.rpc("app_visto", { p_v: VERSAO }).then(() => { }).catch(() => { }) }
+  sb.rpc("aluno_situacao").then(r => { if (r && r.data) { D.asit = r.data; keep() } }).catch(() => { }); iaCfgLoad(); if (!loadAluno.v) { loadAluno.v = 1; sb.rpc("app_visto", { p_v: VERSAO }).then(() => { }).catch(() => { }) }
   D.aluno = (await run(sb.from("alunos").select("*").maybeSingle()));
   if (!D.aluno) return;
   D.pers = (await sb.from("personals").select("*").eq("id", D.aluno.personal_id).maybeSingle()).data;
@@ -2359,7 +2360,12 @@ ${op ? `<div class="card list" style="margin:10px 0 0;padding:2px 12px">${ts.map
 <div class="row" style="margin-top:10px"><button class="mini f" data-a="prest" data-id="${p.id}">↩ Restaurar</button>${exc ? `<button class="mini" data-a="pdel" data-id="${p.id}">Apagar de vez</button>` : `<button class="mini" data-a="pexc2" data-id="${p.id}">🗑 Excluir</button>`}</div></div>` });
   return h;
 }
+// 2026.12.13-33: situação do acesso decidida pelo servidor (dias, alunos usados, ativo/consulta)
+function proSit() { sb.rpc("pro_situacao").then(r => { if (r && r.data) { D.sit = r.data; keep() } }).catch(() => { }) }
 function testeCard() {
+  const t = D.sit; if (t && typeof t === "object" && typeof t.ativo === "boolean") { if (t.admin || t.pago) return ""; const n = t.teste_ate ? dias(t.teste_ate) : null, u = `${t.alunos}/${t.limite_teste} alunos`;
+    if (!t.ativo) return `<button class="card testc bd" data-a="go" data-v="assin"><span>🔒</span><span><b>Seu teste grátis acabou · modo consulta</b><small>Você vê tudo, mas não cadastra alunos nem edita treinos. Seus alunos treinam por mais 7 dias. Toque para assinar.</small></span></button>`;
+    return `<button class="card testc${n !== null && n <= 2 ? " wn" : ""}" data-a="go" data-v="assin"><span>🎁</span><span><b>Teste grátis · ${n === 0 ? "acaba hoje" : n === 1 ? "acaba amanhã" : "faltam " + n + " dias"}</b><small>${u} usados · até ${br(t.teste_ate)}. Toque para ver os planos.</small></span></button>` }
   const m = D.me; if (!m || D.admin || !m.teste_ate) return ""; if (m.plano_fim && dias(m.plano_fim) >= 0) return "";
   const n = dias(m.teste_ate);
   if (n >= 0) return n > 7 ? `<button class="card testc" data-a="go" data-v="assin"><span>🎁</span><span><b>Seu mês grátis está ativo</b><small>Faltam ${n} dias · até ${br(m.teste_ate)}</small></span></button>` : `<button class="card testc wn" data-a="go" data-v="assin"><span>⏳</span><span><b>Seu mês grátis acaba ${n === 0 ? "hoje" : n === 1 ? "amanhã" : "em " + n + " dias"}</b><small>Toque para escolher um plano e continuar usando</small></span></button>`;
@@ -2410,7 +2416,7 @@ function proPagCard(P) {
   return h;
 }
 const proCall = b => mpCall({ alvo: "pro", volta: location.origin + location.pathname, ...b });
-const proRecarregar = async () => { const { data } = await sb.from("personals").select("*").eq("id", D.me.id).single(); if (data) D.me = data; const pa = await sb.from("pro_assinaturas").select("*"); if (!pa.error) D.proa = pa.data || [] };
+const proRecarregar = async () => { const { data } = await sb.from("personals").select("*").eq("id", D.me.id).single(); if (data) D.me = data; proSit(); const pa = await sb.from("pro_assinaturas").select("*"); if (!pa.error) D.proa = pa.data || [] };
 let pmTimer = null;
 function pmPoll(on) { clearInterval(pmTimer); pmTimer = null; if (!on) return; let n = 0; pmTimer = setInterval(async () => { if (!S.pmc || S.view !== "assin" || ++n > 200) return pmPoll(false); try { await pmVer(false) } catch (e) { } }, 6000) }
 async function pmVer(manual) { const r = await proCall({ acao: "status", id: S.pmc.mp_id }); if (r.status === "aprovado") { pmPoll(false); S.pmc = null; S.pmok = true; await proRecarregar(); toast("Pagamento confirmado! 🎉"); return keep() } if (["cancelled", "rejected", "expired", "cancelado"].includes(r.status)) { pmPoll(false); S.pmc = null; toast("Esse Pix expirou. Gere um novo."); return keep() } if (manual) toast("Ainda não recebemos. Pode levar alguns segundos.") }
@@ -2426,7 +2432,7 @@ function vAssin() {
   const sel = S.pl || "tri", P = PLANOS.find(x => x.id === sel), m = D.me, ativo = m.plano_fim && dias(m.plano_fim) >= 0, cur = PLANOS.find(x => x.id === m.plano);
   let h = `<button class="back" data-a="go" data-v="perfil">‹ Voltar</button><h1>Assinatura</h1><p class="sub">Escolha o plano para usar o app com seus alunos.</p>`;
   const tst = !ativo && m.teste_ate && dias(m.teste_ate) >= 0;
-  if (tst) h += `<div class="card okc"><b>🎁 Mês grátis ativo</b><p class="sub" style="margin:6px 0 0">Vale até ${br(m.teste_ate)} (${dias(m.teste_ate)} dias). Depois disso, escolha um plano abaixo.</p></div>`;
+  if (tst) h += `<div class="card okc"><b>🎁 Teste grátis ativo</b><p class="sub" style="margin:6px 0 0">Vale até ${br(m.teste_ate)} (${dias(m.teste_ate)} dias). Depois disso, escolha um plano abaixo.</p></div>`;
   else h += `<div class="card ${ativo ? "okc" : "alerta"}"><b>${ativo ? (cur ? "Plano " + cur.n + " ativo" : "Período de teste") : "Sem plano ativo"}</b><p class="sub" style="margin:6px 0 0">${m.plano_fim ? (ativo ? "Vale até " + br(m.plano_fim) + " (" + dias(m.plano_fim) + " dias)." : "Venceu em " + br(m.plano_fim) + ".") : "Assine para liberar todos os recursos."}</p></div>`;
   PLANOS.forEach(x => { const mes = x.p / x.m, eco = 50 * x.m - x.p; h += `<button class="card plano" data-a="plano" data-id="${x.id}" aria-pressed="${sel === x.id}">${x.id === "tri" ? `<span class="tag ok">Mais escolhido</span>` : ""}<div class="exh"><b>${x.n}</b><b style="font-size:22px">${money(x.p)}</b></div><span class="sub" style="margin:0">${money(mes)} por mês${eco > 0 ? " · economia de " + money(eco) : ""}</span></button>` });
   h += `<div class="card"><b>Tudo incluso</b>${["Alunos e treinos sem limite", "Periodização com vídeos dos exercícios", "Retenção, feedbacks e atualizações", "Anamnese e avaliações com fotos", "Notificações no app e WhatsApp", "Link de cadastro e login próprio do aluno"].map(t => `<div class="kv"><span style="color:var(--ink)">✓ ${t}</span></div>`).join("")}</div>`;
@@ -3361,7 +3367,7 @@ const GSVG = `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"
 const gBtn = (rot) => gOn ? `<button class="btn gbtn" data-a="google"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> ${rot}</button><div class="ou"><span>ou com e-mail</span></div>` : "";
 function vCompletar() {
   const u = S.gUser || {}, nm = (u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || "";
-  return `<h1>Quase lá!</h1><p class="sub">Você entrou com ${esc(u.email || "sua conta Google")}. Complete seu cadastro de personal.</p>${Date.now() < Date.parse("2027-02-01T03:00:00Z") ? `<div class="card testc" style="cursor:default"><span>🎁</span><span><b>1º mês grátis</b><small>Para quem se cadastrar até 31 de janeiro</small></span></div>` : ""}<div class="card"><label for="nm">Seu nome completo</label><input id="nm" autocomplete="name" value="${esc(nm)}"><label for="cf">CREF</label>${crefCampos("cf")}<p class="sub" style="margin:6px 0 10px;font-size:12px">Ele é conferido antes de liberar sua conta.</p><button class="btn" data-a="completar">Criar minha conta</button></div><button class="btn alt" data-a="sair">Cancelar</button>`;
+  return `<h1>Quase lá!</h1><p class="sub">Você entrou com ${esc(u.email || "sua conta Google")}. Complete seu cadastro de personal.</p>${Date.now() < Date.parse("2027-02-01T03:00:00Z") ? `<div class="card testc" style="cursor:default"><span>🎁</span><span><b>1º mês grátis</b><small>Para quem se cadastrar até 31 de janeiro</small></span></div>` : ""}<div class="card"><label for="nm">Seu nome completo</label><input id="nm" autocomplete="name" value="${esc(nm)}"><label for="cf">CREF (opcional)</label>${crefCampos("cf")}<p class="sub" style="margin:6px 0 10px;font-size:12px">Ele é conferido antes de liberar sua conta.</p><button class="btn" data-a="completar">Criar minha conta</button></div><button class="btn alt" data-a="sair">Cancelar</button>`;
 }
 const crefLink = c => "https://www.google.com/search?q=" + encodeURIComponent(`CREF ${c} consulta registro profissional`);
 function vPendente() {
@@ -3396,7 +3402,7 @@ function vAuth() {
   }
   if (S.auth === "code") return `<h1>Digite o código</h1><p class="sub">Enviamos um código para ${esc(S.email)}.</p><div class="card"><label for="cd">Código</label><input id="cd" inputmode="numeric" autocomplete="one-time-code"><button class="btn" data-a="verify">Entrar</button></div>`;
   const novo = S.auth === "signup";
-  return `<h1>${novo ? "Criar conta de personal" : "Entrar como personal"}</h1><p class="sub">${novo ? "Leva menos de um minuto." : "Use seu e-mail e senha."}</p>${novo && Date.now() < Date.parse("2027-02-01T03:00:00Z") ? `<div class="card testc" style="cursor:default"><span>🎁</span><span><b>1º mês grátis</b><small>Para quem se cadastrar até 31 de janeiro</small></span></div>` : ""}${!novo && S.lastEm ? `<div class="card voltac"><span>👋</span><span><b>Bem-vindo de volta!</b><small>${esc(S.lastEm)}</small></span><button class="lnk" data-a="trocaconta">Trocar</button></div>` : ""}${gBtn(novo ? "Criar conta com Google" : "Entrar com Google")}<form class="card" id="authf" data-act="${novo ? "signup" : "login"}" autocomplete="on">${novo ? `<label for="nm">Seu nome completo</label><input id="nm" autocomplete="name"><label for="cf">CREF</label>${crefCampos("cf")}<p class="sub" style="margin:6px 0 10px;font-size:12px">Só o número, a categoria (G ou P) e o estado. Ele é conferido antes de liberar sua conta.</p>` : ""}<label for="em">E-mail</label><input id="em" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(!novo && S.lastEm || "")}"><label for="pw">Senha ${novo ? "(mínimo 6 caracteres)" : ""}</label>${pwCampo(novo)}<button class="btn" type="submit">${novo ? "Criar conta" : "Entrar"}</button></form>${novo ? "" : `<button class="lnk esq" data-a="authmode" data-m="forgot">Esqueci a senha</button>`}<button class="btn alt" data-a="authmode" data-m="${novo ? "login" : "signup"}">${novo ? "Já tenho conta" : "Criar conta de personal"}</button><button class="back" data-a="go" data-v="boas">‹ Voltar</button>`;
+  return `<h1>${novo ? "Criar conta de personal" : "Entrar como personal"}</h1><p class="sub">${novo ? "Leva menos de um minuto." : "Use seu e-mail e senha."}</p>${novo && Date.now() < Date.parse("2027-02-01T03:00:00Z") ? `<div class="card testc" style="cursor:default"><span>🎁</span><span><b>1º mês grátis</b><small>Para quem se cadastrar até 31 de janeiro</small></span></div>` : ""}${!novo && S.lastEm ? `<div class="card voltac"><span>👋</span><span><b>Bem-vindo de volta!</b><small>${esc(S.lastEm)}</small></span><button class="lnk" data-a="trocaconta">Trocar</button></div>` : ""}${gBtn(novo ? "Criar conta com Google" : "Entrar com Google")}<form class="card" id="authf" data-act="${novo ? "signup" : "login"}" autocomplete="on">${novo ? `<label for="nm">Seu nome completo</label><input id="nm" autocomplete="name"><label for="cf">CREF (opcional)</label>${crefCampos("cf")}<p class="sub" style="margin:6px 0 10px;font-size:12px">Só o número, a categoria (G ou P) e o estado. Ele é conferido antes de liberar sua conta.</p>` : ""}<label for="em">E-mail</label><input id="em" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(!novo && S.lastEm || "")}"><label for="pw">Senha ${novo ? "(mínimo 6 caracteres)" : ""}</label>${pwCampo(novo)}<button class="btn" type="submit">${novo ? "Criar conta" : "Entrar"}</button></form>${novo ? "" : `<button class="lnk esq" data-a="authmode" data-m="forgot">Esqueci a senha</button>`}<button class="btn alt" data-a="authmode" data-m="${novo ? "login" : "signup"}">${novo ? "Já tenho conta" : "Criar conta de personal"}</button><button class="back" data-a="go" data-v="boas">‹ Voltar</button>`;
 }
 async function entrar() {
   const { data } = await sb.auth.getSession(); if (!data.session) return;
@@ -3406,7 +3412,7 @@ async function entrar() {
     if (!p && LS.g("tk_oauth") === "pro") { const { data: al } = await sb.from("alunos").select("id").eq("user_id", data.session.user.id).maybeSingle(); if (!al) { S.gUser = data.session.user; S.role = "pend"; return go("completar") } }
     LS.d("tk_oauth");
     if (!p) { const uid = data.session.user.id; if (LS.g("tk_nreg")) { try { const g = JSON.parse(LS.g("tk_nreg")); await sb.from("nutricionistas").upsert({ id: uid, nome: g.nome, crn: g.crn || null }, { onConflict: "id" }) } catch (e) { } LS.d("tk_nreg") } const { data: nu } = await sb.from("nutricionistas").select("*").eq("id", uid).maybeSingle(); if (nu) { try { LS.s("tk_last", JSON.stringify({ role: "nutri", email: data.session.user.email, nome: nu.nome })) } catch (e) { } D.nutri = nu; S.role = "nutri"; const cv = LS.g("tk_nconv"); if (cv) { try { const { data: rr } = await sb.rpc("aceitar_convite_nutri", { p_codigo: cv }); if (rr && rr.ok) toast("🥗 Conectada a " + rr.personal) } catch (e) { } LS.d("tk_nconv") } await loadNutri(); return go("ninicio") } }
-    if (p) { try { LS.s("tk_last", JSON.stringify({ role: "pro", email: data.session.user.email, nome: p.nome })) } catch (e) { } D.me = p; S.role = "pro"; if (p.status && p.status !== "aprovado") { S.role = "pend"; return go("pendente") } await loadPro(); loadNutriExtra(); sb.rpc("is_admin").then(r => { D.admin = !!r.data; if (S.view === "perfil" || S.view === "inicio") keep() }); go("inicio"); if (!p.tutorial && !S.tour) { S.tour = { ask: 1 }; tourDraw() } }
+    if (p) { try { LS.s("tk_last", JSON.stringify({ role: "pro", email: data.session.user.email, nome: p.nome })) } catch (e) { } D.me = p; S.role = "pro"; if (p.status && p.status !== "aprovado") { S.role = "pend"; return go("pendente") } await loadPro(); loadNutriExtra(); proSit(); sb.rpc("is_admin").then(r => { D.admin = !!r.data; if (S.view === "perfil" || S.view === "inicio") keep() }); go("inicio"); if (!p.tutorial && !S.tour) { S.tour = { ask: 1 }; tourDraw() } }
     else {
       S.role = "aluno"; await loadAluno();
       if (!D.aluno && LS.g("tk_claim")) { const { data: ok } = await sb.rpc("claim_aluno", { p_codigo: LS.g("tk_claim") }); LS.d("tk_claim"); if (ok) await loadAluno() }
@@ -5861,6 +5867,7 @@ function agoraLista(a) {
   try { add("push", pushCard(false)) } catch (e) { }
   return L;
 }
+function asitCard() { let h = ""; const z = D.asit; if (z && typeof z === "object" && z.personal_ativo === false) h += z.pode_treinar ? `<div class="card testc wn"><span>⏳</span><span><b>Seus treinos seguem liberados até ${br(z.carencia_ate)}</b><small>O plano do seu personal precisa ser renovado. Depois dessa data os treinos ficam só para consulta.</small></span></div>` : `<div class="card testc bd"><span>🔒</span><span><b>Treinos só para consulta</b><small>O plano do seu personal está vencido. Você vê seus treinos, mas novos registros voltam quando ele renovar.</small></span></div>`; return h }
 function vAlunoL() {
   const a = D.aluno; if (!a) return vAguarde();
   if (!S.voltaOk && retPend()) return vVolta();
@@ -5868,6 +5875,7 @@ function vAlunoL() {
   const nl = D.notif.filter(x => !x.lida).length, nm = msgsDe(a.id).filter(x => x.de === "personal" && !x.lida).length;
   let h = stBar();
   h += `<div class="lhd">${avatar(p.nome || "P", p.foto_path, "width:44px;height:44px;font-size:18px")}<span><b>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}, ${esc(a.nome.split(" ")[0])}</b><small>${esc(p.nome || "Seu personal")}${p.cref ? " · CREF " + esc(p.cref) : ""}</small></span>${cqIcone(a)}<button class="aib" data-a="go" data-v="chat" aria-label="Mensagens">${aic("mail")}${nm ? `<i></i>` : ""}</button><button class="aib" data-a="avisos" aria-label="Avisos">${aic("bell", 21)}${nl ? `<i></i>` : ""}</button></div>`;
+  h += asitCard();
   const run = runGet(), dsg = document.documentElement.dataset.dsg;
   const hjD = new Date().getDay(), tHj = D.treinos.find(t => !t.arquivado && t.dia === hjD), nx = tHj ? { t: tHj } : D.treinos.filter(t => !t.arquivado).map(t => ({ t, l: execDe(t).map(e => e.data).pop() || "" })).sort((x, y) => x.l.localeCompare(y.l) || x.t.ordem - y.t.ordem)[0];
   // 1) treino (com os dias seguidos dentro)
@@ -6783,6 +6791,7 @@ function vAluno() {
   h += dsgHomeA(a) + xHomeA(); h += dzHomeA();
   const hjD = new Date().getDay(), tHj = D.treinos.find(t => !t.arquivado && t.dia === hjD), nx = tHj ? { t: tHj } : D.treinos.filter(t => !t.arquivado).map(t => ({ t, l: execDe(t).map(e => e.data).pop() || "" })).sort((x, y) => x.l.localeCompare(y.l) || x.t.ordem - y.t.ordem)[0];
   let mom = ""; if (!runGet()) { try { mom = momento(a, nx) } catch (er) { console.error(er) } } h += mom;
+  h += asitCard();
   h += instalarCard() + pushCard(false);
   { const r = runGet(); if (r) { let tot = 0, ok = 0; r.w.forEach(e => e.d.forEach(x => { tot++; if (x) ok++ })); h += `<div class="ahero arun"><span><small>Treino em andamento</small><b>${esc(r.wt.grupo)}</b><small class="arm">${ok} de ${tot} séries feitas</small></span><button class="arx" data-a="rundesc" aria-label="Descartar treino em andamento">✕</button><button class="arc" data-a="runcont">Continuar</button></div>` } }
   h += freqSemana(a.id, "Frequência de treinos", st.cur);
@@ -6988,12 +6997,12 @@ async function A(act, t) {
     case "reenviar": { const { error } = await sb.auth.resend({ type: "signup", email: S.email }); return toast(error ? "Não foi possível reenviar agora. Tente em alguns minutos." : "E-mail reenviado ✓") }
     case "login": { const em = val("em").trim().toLowerCase(), pw = $("#pw").value; if (!em || !pw) return toast("Digite e-mail e senha."); const b = $("#authf button[type=submit]"); if (b) { b.disabled = true; b.textContent = "Entrando…" } const { error } = await sb.auth.signInWithPassword({ email: em, password: pw }); if (error) { if (b) { b.disabled = false; b.textContent = "Entrar" } return toast(msgLogin(error)) } lembrar("pro"); return entrar() }
     case "google": { const ro = d.r === "aluno" ? "aluno" : "pro"; LS.s("tk_oauth", ro); if (ro === "aluno") { const cd = val("cd"); if (cd) LS.s("tk_claim", cd) } const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: SITE, queryParams: { prompt: "select_account" } } }); if (error) { LS.d("tk_oauth"); toast("Login com Google indisponível agora.") } return }
-    case "completar": { const nome = val("nm"), cref = crefDe("cf"); if (nome.length < 3) return toast("Digite seu nome completo"); if (!cref) return toast("Digite o número do seu CREF e escolha o estado."); const { error } = await sb.rpc("criar_personal", { p_nome: nome, p_cref: cref }); if (error) return toast("Não foi possível criar: " + error.message); LS.d("tk_oauth"); try { LS.s("tk_last", JSON.stringify({ role: "pro", email: (S.gUser || {}).email || "" })) } catch (e) { } return entrar() }
+    case "completar": { const nome = val("nm"), cref = crefDe("cf") || null; if (nome.length < 3) return toast("Digite seu nome completo"); if (val("cf") && !cref) return toast("Confira o número do CREF ou deixe em branco."); const { error } = await sb.rpc("criar_personal", { p_nome: nome, p_cref: cref }); if (error) return toast("Não foi possível criar: " + error.message); LS.d("tk_oauth"); try { LS.s("tk_last", JSON.stringify({ role: "pro", email: (S.gUser || {}).email || "" })) } catch (e) { } return entrar() }
     case "pweye": { const i = $("#pw"); if (!i) return; i.type = i.type === "password" ? "text" : "password"; t.textContent = i.type === "password" ? "👁" : "🙈"; return }
     case "trocaconta": LS.d("tk_last"); S.lastEm = null; return go("boas");
     case "signup": {
       if (!val("nm") || !val("em") || val("pw").length < 6) return toast("Preencha nome, e-mail e uma senha de 6+ caracteres.");
-      const cref = crefDe("cf"); if (!cref) return toast("Digite o número do seu CREF e escolha o estado.");
+      const cref = crefDe("cf") || null; if (val("cf") && !cref) return toast("Confira o número do CREF ou deixe em branco."); // 2026.12.13-32: CREF opcional no cadastro
       const { data, error } = await sb.auth.signUp({ email: val("em"), password: val("pw"), options: { data: { role: "personal", nome: val("nm"), cref } } });
       if (error && /already|registered|exists/i.test(error.message || "")) {
         // o e-mail já tem conta (ex.: criou como aluno sem personal). Se a senha bate e a conta não é de aluno, vira conta de personal.
