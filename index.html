@@ -974,7 +974,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.18-02";
+const VERSAO = "2026.12.18-03";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -5295,14 +5295,14 @@ function prLista(al) {
   const cat = S.prc || "todos", L = PRONTOS.filter(m => cat === "todos" || m.cat.includes(cat)); let h = "";
   h += `<div class="chips">${PR_CAT.map(([k, n]) => `<button class="chip" data-a="prcat" data-v="${k}" aria-pressed="${cat === k}">${n}</button>`).join("")}</div>`;
   h += L.map(m => { const ab = S.prop === m.id, nx = m.t.reduce((s, t) => s + t[1].length, 0); return `<div class="card xmdl${ab ? " on" : ""}"><button class="xmdlh" data-a="prop" data-id="${m.id}"><em>${m.ic}</em><span><b>${esc(m.nome)}</b><small>${m.t.length > 1 ? m.t.length + " treinos · " : ""}${nx} exercícios · ${esc(m.nivel)} · ${m.min} min</small></span><span class="chev">${ab ? "⌃" : "⌄"}</span></button>${ab ? (m.obs ? `<p class="sub" style="margin:8px 2px 0;font-size:13px">ℹ️ ${esc(m.obs)}</p>` : "") + m.t.map(([g, ex, ob]) => `<div class="xmdlt"><b>${esc(g)}</b>${ob ? `<small class="sub" style="display:block;margin:2px 0 4px">${esc(ob)}</small>` : ""}${ex.map(e => `<div class="kv"><span>${esc(e.n)}</span><b>${e.s}×${esc(e.r)}</b></div>`).join("")}</div>`).join("") + `<div class="row" style="margin:10px 0 0">${al ? `<button class="btn" style="margin:0;flex:1" data-a="prusar" data-id="${m.id}">Aplicar em ${esc(pn1(al.nome))}</button>` : `<button class="btn" style="margin:0;flex:1" data-a="prescolhe" data-id="${m.id}">Usar em um aluno</button>`}<button class="btn alt" style="margin:0;flex:1" data-a="pred" data-id="${m.id}">✏️ Ajustar</button></div><button class="lnk" style="margin-top:10px" data-a="prsalva" data-id="${m.id}">💾 Salvar em Meus treinos</button>` : ""}</div>` }).join("");
-  h += prEscSheet();
+  h += prEscSheet() + prApSheet();
   return h;
 }
 VX.prontos = () => {
   if (S.role === "aluno") { setTimeout(() => go("aluno"), 0); return "" }
   const cat = S.prc || "todos", L = PRONTOS.filter(m => cat === "todos" || m.cat.includes(cat)), al = S.prAl ? alunoById(S.prAl) : null;
   let h = `<button class="back" data-a="go" data-v="${al ? "aplicarm" : "modelos"}">‹ Voltar</button><h1>Treinos prontos</h1><p class="sub">Modelos do Pulso. Use ${al ? "na ficha de " + esc(pn1(al.nome)) : "em um aluno"} ou salve em Meus treinos para editar.</p>`;
-  h += prLista(al) + prApSheet();
+  h += prLista(al);
   return h;
 };
 AX.tpt = d => { S.tpt = d.v; S.prop = null; return keep() };
@@ -5327,13 +5327,13 @@ const prObj = m => m.cat.includes("emag") ? "Emagrecimento" : m.cat.includes("fo
 const progInfo = p => p && p.auto && p.auto.prog ? p.auto.prog : null;
 
 // ===== 1) Ajustar o treino pronto (cópia; o modelo do Pulso não muda) =====
-AX.pred = d => { const m = PRONTOS.find(x => x.id === d.id); if (!m) return; S.pe = { id: m.id, T: JSON.parse(JSON.stringify(prTreinos(m))), tab: 0, op: {}, sel: [], menu: null, pk: null }; S.peOrig = JSON.stringify(S.pe.T); return go("prontoed") };
+AX.pred = d => { const m = PRONTOS.find(x => x.id === d.id); if (!m) return; S.peVolta = S.view === "modelos" ? "modelos" : "prontos"; S.pe = { id: m.id, T: JSON.parse(JSON.stringify(prTreinos(m))), tab: 0, op: {}, sel: [], menu: null, pk: null }; S.peOrig = JSON.stringify(S.pe.T); return go("prontoed") };
 const peMod = () => S.pe && JSON.stringify(S.pe.T) !== S.peOrig;
 const peEx = () => S.pe.T[S.pe.tab].exercicios;
 VX.prontoed = () => {
   const p = S.pe, m = p && PRONTOS.find(x => x.id === p.id); if (!m) { setTimeout(() => go("prontos"), 0); return "" }
   const t = p.T[p.tab], ex = t.exercicios;
-  let h = `<button class="back" data-a="pedx">‹ Treinos prontos</button><h1>${esc(m.nome)}</h1><p class="sub">Ajuste à vontade. É uma cópia: o modelo do Pulso continua igual.${peMod() ? ` <button class="lnk" data-a="pereset">Desfazer tudo</button>` : ""}</p>`;
+  let h = `<button class="back" data-a="pedx">‹ Voltar</button><h1>${esc(m.nome)}</h1><p class="sub">Ajuste à vontade. É uma cópia: o modelo do Pulso continua igual.${peMod() ? ` <button class="lnk" data-a="pereset">Desfazer tudo</button>` : ""}</p>`;
   if (p.T.length > 1) h += `<div class="htabs" style="margin:0 0 12px">${p.T.map((x, k) => `<button data-a="petab" data-v="${k}" aria-pressed="${k === p.tab}">${esc(x.grupo.split(" · ")[0])}</button>`).join("")}</div>`;
   h += `<p class="sub" style="margin:0 0 10px"><b style="color:var(--ink)">${esc(t.grupo)}</b> · ${ex.length} exercício${ex.length === 1 ? "" : "s"}</p>`;
   if (p.sel.length) { const n = p.sel.length, temCj = p.sel.some(i => ex[i] && ex[i].cj); h += `<div class="fsel fsel2"><div class="exh" style="width:100%"><b>${n} selecionado${n > 1 ? "s" : ""}</b><button data-a="peselx" aria-label="Limpar seleção">✕</button></div><div class="fsela">${n >= 2 && n <= 6 ? `<button data-a="pecj">🔗 Combinar em ${cjNome(n)}</button>` : n === 1 ? `<span class="sub" style="font-size:12px">Marque 2 ou 3 para fazer bi-set ou tri-set</span>` : ""}${temCj ? `<button data-a="pecjx">✂ Separar</button>` : ""}<button data-a="peseldel" style="color:#ff8589">🗑 Apagar</button></div></div>` }
@@ -5360,7 +5360,7 @@ function pePick() {
   const L = q.length >= 2 ? gs.flatMap(k => LIB[k].map(n => [k, n])).filter(([, n]) => semAc(n).includes(q)).slice(0, 60) : (LIB[g] || []).map(n => [g, n]);
   return `<div class="xovl gpov" data-a="pepkx"><div class="xshx gpsh" data-a="noop" role="dialog" aria-label="Escolher exercício"><div class="exh"><b>${e ? "Trocar " + esc(e.n) : "Adicionar exercício"}</b><button class="x" data-a="pepkx" aria-label="Fechar">✕</button></div><input id="peq" type="search" placeholder="Buscar exercício" value="${esc(p.q || "")}" autocomplete="off"><div class="chips gpg">${gs.map(k => `<button class="chip" data-a="pepkg" data-g="${esc(k)}" aria-pressed="${!q && k === g}">${esc(k)}</button>`).join("")}</div><div class="gpl">${L.map(([k, n]) => { const gi = gifId(n); return `<button class="gpi${usados.has(n) ? " us" : ""}" data-a="pepkok" data-n="${esc(n)}">${gi ? `<img src="${GIFB + gi}/0.jpg" alt="" loading="lazy">` : `<span class="gph">🏋️</span>`}<span><b>${esc(n)}</b>${q ? `<small>${esc(k)}</small>` : usados.has(n) ? `<small>já está neste treino</small>` : ""}</span></button>` }).join("") || `<p class="empty">Nada encontrado.</p>`}</div></div></div>`;
 }
-AX.pedx = () => go("prontos");
+AX.pedx = () => go(S.peVolta || "prontos");
 AX.pereset = () => { S.pe.T = JSON.parse(S.peOrig); S.pe.sel = []; S.pe.op = {}; toast("Voltou ao modelo original"); return keep() };
 AX.petab = d => { S.pe.tab = +d.v; S.pe.sel = []; return keep() };
 AX.peop = d => { const k = S.pe.tab + ":" + d.i; S.pe.op[k] = !S.pe.op[k]; return keep() };
