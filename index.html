@@ -974,7 +974,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.18-01";
+const VERSAO = "2026.12.18-02";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -1437,6 +1437,7 @@ const NOVIDADES = [
   { id: 109, d: "2026-12-17", p: "pro", t: "🔒 Bloqueio automático", x: "Quem está com o plano vencido é bloqueado sozinho 1 dia depois do vencimento, e o acesso volta assim que o pagamento é registrado." },
   { id: 110, d: "2026-12-17", p: "todos", t: "💧 Água e sono corrigidos", x: "Os botões de água e sono voltaram a funcionar em todas as telas, e tocar várias vezes seguidas não duplica mais nada." },
   { id: 111, d: "2026-12-18", p: "pro", t: "📚 +46 treinos prontos", x: "A biblioteca de treinos prontos passou de 50 para 96. Novas abas: Periodizações (macrociclos de hipertrofia 16 semanas, emagrecimento 12 semanas, glúteo 12 semanas, blocos de força, ondulatória e semana de recuperação), Métodos avançados (bi-set, pré-exaustão, tri-set, drop-set, cluster, circuito PHA, rest-pause, FST-7, pirâmide e 10×10), 30 minutos, Viagem e hotel, Corredores, Força e Clássicos (5×5, upper/lower, push/pull/legs, 5/3/1). Bi-sets e tri-sets já vêm agrupados e com RIR." },
+  { id: 112, d: "2026-12-18", p: "pro", t: "🗂 Treinos prontos organizados", x: "No treino pronto, toque em ✏️ Ajustar para trocar exercício, mudar séries, método e montar bi-set antes de usar. Ao aplicar, escolha: começar quando a rotina atual acabar, substituir agora ou juntar. Periodizações longas entram como programa: cada fase fica trancada e libera sozinha no dia (ou com sua aprovação), só com o plano em dia, e dá para empurrar as datas." },
   { id: 99, d: "2026-12-11", p: "aluno", t: "🗝️ Cofre e antes e depois", x: "Suas conquistas agora ficam no Cofre, na aba Pontos, com as raras da turma. Em Minha evolução tem o Meu antes e depois: uma foto por mês para ver a evolução." },
   { id: 100, d: "2026-12-11", p: "pro", t: "💳 Renovação e dores", x: "Em Finanças tem o painel de renovação com o botão Cobrar. No aluno aparece o histórico de dores e o cofre de conquistas. Os desafios ganharam o Hall da fama e a regra de séries feitas." },
   { id: 97, d: "2026-12-11", p: "pro", t: "📄 Importar avaliação em PDF", x: "Em Avaliações → Medidas e fotos, toque em Importar PDF. O app lê a tabela e cria as avaliações sozinho. Tem também o card de evolução para o Instagram." },
@@ -4833,17 +4834,19 @@ async function proxAuto() {
   proxRod = 0; if (n) { await loadPro(); if (["inicio", "detalhe"].includes(S.view)) keep() }
 }
 function proxCard(a) {
+  { const pc = progCard(a); if (pc) return pc }
   const P = D.per.find(p => p.aluno_id === a.id && perOculta(p));
   if (P) { const A = D.per.find(x => x.id === P.origem), ev = ((P.auto || {}).m || []).flat().filter(x => x.ev).length;
-    return `<button class="card nucard" data-a="proxabre" data-id="${P.id}"><div class="exh"><b>🔁 Próxima rotina</b>${P.status === "rascunho" ? `<span class="tag" style="background:var(--ac);color:#fff">revisar</span>` : `<span class="tag">aprovada</span>`}</div><p class="sub" style="margin:4px 0 0">${P.status === "rascunho" ? `${esc(A ? A.nome : "A atual")} ${A && A.fim && dias(A.fim) < 0 ? "venceu" : "vence"} em ${br(A && A.fim ? A.fim : P.inicio).slice(0, 5)} · nova fase: <b>${fNome(P.fase)}</b>${ev ? ` · ${ev} exercício${ev > 1 ? "s evoluíram" : " evoluiu"}` : ""}` : `Começa em ${br(P.inicio).slice(0, 5)} · fase de <b>${fNome(P.fase)}</b>`}</p></button>` }
+    return `<button class="card nucard" data-a="proxabre" data-id="${P.id}"><div class="exh"><b>🔁 Próxima rotina</b>${P.status === "rascunho" ? `<span class="tag" style="background:var(--ac);color:#fff">revisar</span>` : `<span class="tag">aprovada</span>`}</div><p class="sub" style="margin:4px 0 0">${P.status === "rascunho" ? `${esc(A ? A.nome : "A atual")} ${A && A.fim && dias(A.fim) < 0 ? "venceu" : "vence"} em ${br(A && A.fim ? A.fim : P.inicio).slice(0, 5)} · nova fase: <b>${fNome(P.fase)}</b>${ev ? ` · ${ev} exercício${ev > 1 ? "s evoluíram" : " evoluiu"}` : ""}` : `Começa em ${br(P.inicio).slice(0, 5)} · ${P.fase ? `fase de <b>${fNome(P.fase)}</b>` : `<b>${esc(P.nome)}</b>`}`}</p></button>` }
   const A = perAtivas(a).filter(p => p.fim).sort((x, y) => x.fim.localeCompare(y.fim))[0]; if (!A) return ""; const d = dias(A.fim); if (d > 30) return "";
   return `<div class="card nucard"><div class="exh"><b>🔁 Rotina atual</b><span class="sub">${d < 0 ? "venceu em " + br(A.fim).slice(0, 5) : d === 0 ? "vence hoje" : "vence em " + br(A.fim).slice(0, 5)}</span></div><p class="sub" style="margin:4px 0 0">${proxOn() ? "A próxima é montada sozinha 7 dias antes, para você revisar." : "Montagem automática desligada em Automações."}</p></div>`;
 }
 function proxAlunoCard(a) {
-  const P = (D.per || []).filter(p => p.aluno_id === a.id && p.status === "agendada").sort((x, y) => String(x.inicio).localeCompare(String(y.inicio)))[0], lv = f => f === "recuperacao" ? "uma semana mais leve para o corpo recuperar" : "a fase de <b>" + fNome(f) + "</b>";
-  if (P && P.inicio) { const d = dias(P.inicio); if (d >= 1 && d <= 7) return `<div class="card" style="border:1px solid var(--ac)"><b>🔥 Rotina nova ${d === 1 ? "amanhã" : "em " + d + " dias"}</b><p class="sub" style="margin:4px 0 0">Você evoluiu: a partir de ${br(P.inicio).slice(0, 5)} começa ${lv(P.fase)}. Aproveite os últimos treinos da atual.</p></div>` }
+  { const pa = progAlunoCard(a); if (pa) return pa }
+  const P = (D.per || []).filter(p => p.aluno_id === a.id && p.status === "agendada").sort((x, y) => String(x.inicio).localeCompare(String(y.inicio)))[0], lv = (f, X) => f === "recuperacao" ? "uma semana mais leve para o corpo recuperar" : f ? "a fase de <b>" + fNome(f) + "</b>" : "<b>" + esc((X && X.nome) || "a nova rotina") + "</b>";
+  if (P && P.inicio) { const d = dias(P.inicio); if (d >= 1 && d <= 7) return `<div class="card" style="border:1px solid var(--ac)"><b>🔥 Rotina nova ${d === 1 ? "amanhã" : "em " + d + " dias"}</b><p class="sub" style="margin:4px 0 0">Você evoluiu: a partir de ${br(P.inicio).slice(0, 5)} começa ${lv(P.fase, P)}. Aproveite os últimos treinos da atual.</p></div>` }
   const N = (D.per || []).find(p => p.aluno_id === a.id && (p.status || "ativa") === "ativa" && p.origem && p.inicio && dias(p.inicio) <= 0 && dias(p.inicio) >= -3);
-  return N ? `<div class="card" style="border:1px solid var(--ac)"><b>🔥 Rotina nova liberada</b><p class="sub" style="margin:4px 0 0">Começou ${lv(N.fase)}${N.fim ? " até " + br(N.fim).slice(0, 5) : ""}. Bora!</p></div>` : "";
+  return N ? `<div class="card" style="border:1px solid var(--ac)"><b>🔥 Rotina nova liberada</b><p class="sub" style="margin:4px 0 0">Começou ${lv(N.fase, N)}${N.fim ? " até " + br(N.fim).slice(0, 5) : ""}. Bora!</p></div>` : "";
 }
 function vProx() {
   const P = D.per.find(x => x.id === S.proxId); if (!P || !perOculta(P)) { S.view = S.proxVolta === "detalhe" ? "detalhe" : "inicio"; return S.view === "detalhe" ? vDetalhe() : vInicio() }
@@ -4865,7 +4868,7 @@ function vProx() {
   const VA = volSemana(semMob(tA)), VB = volSemana(semMob(tP)), PRI = new Set(tP.flatMap(t => (t.exercicios || []).filter(e => !ehMob(e.n)).flatMap(e => ((musc(e.n) || { p: [] }).p).map(k => VGRP[k] || MNOME[k] || k)))), K = [...new Set([...Object.keys(VA), ...Object.keys(VB)])].filter(k => PRI.has(k)).sort((x, y) => (VB[y] || 0) - (VB[x] || 0)), rec = P.fase === "recuperacao";
   if (K.length) h += `<div class="card"><b style="font-size:13px">Volume semanal por músculo</b><p class="sub" style="margin:2px 0 6px;font-size:12px">${rec ? "Semana leve: volume menor de propósito" : "Faixa da fase: 10 a 20 séries"}</p>${K.map(k => { const x = VA[k] || 0, y = VB[k] || 0, fx = rec ? "" : y > 20 ? ` <small style="color:#f5a524">acima da faixa</small>` : y < 10 ? ` <small style="color:#f5a524">abaixo da faixa</small>` : " ✓"; return `<div class="kv"><span>${esc(k)}</span><b class="${y > x ? "add" : y < x ? "rem2" : ""}">${volN(x)} → ${volN(y)}${fx}</b></div>` }).join("")}</div>`;
   const ja = P.inicio <= hoje();
-  if (P.status === "rascunho" && au.v !== 2) h += `<div class="card" style="border:1px solid var(--ac)"><b>Montada pela versão antiga</b><p class="sub" style="margin:4px 0 8px">Esta sugestão foi feita antes do motor de progressão. Refaça para ter troca de exercícios por família, RIR e volume por músculo.</p><button class="btn alt" data-a="proxrefazer">↻ Refazer com o motor novo</button></div>`;
+  if (P.status === "rascunho" && au.v !== 2 && !au.prog) h += `<div class="card" style="border:1px solid var(--ac)"><b>Montada pela versão antiga</b><p class="sub" style="margin:4px 0 8px">Esta sugestão foi feita antes do motor de progressão. Refaça para ter troca de exercícios por família, RIR e volume por músculo.</p><button class="btn alt" data-a="proxrefazer">↻ Refazer com o motor novo</button></div>`;
   if (P.status === "rascunho") h += `<button class="btn" data-a="proxok">✅ Aprovar: ${ja ? "entra hoje" : "entra em " + br(P.inicio).slice(0, 5)}</button><button class="btn alt" style="margin-top:8px" data-a="proxedit">✏️ Ajustar antes</button><button class="btn alt" style="margin-top:8px" data-a="proxmanter">↻ Manter a atual por mais 1 mês</button><p class="sub" style="font-size:12px;margin-top:10px">Se você não revisar, ${esc(a ? pn1(a.nome) : "o aluno")} continua na rotina atual. Nada muda sem você.</p>`;
   else h += `<p class="sub">Aprovada. No dia ${br(P.inicio).slice(0, 5)} ela entra sozinha e a atual vai para Arquivadas.</p><button class="btn alt" data-a="proxedit">✏️ Ajustar</button><button class="btn alt" style="margin-top:8px" data-a="proxdesap">↩️ Voltar para revisão</button>`;
   return h;
@@ -5291,15 +5294,15 @@ const prTreinos = m => m.t.map(([grupo, ex, ob]) => ({ grupo, orientacoes: [ob, 
 function prLista(al) {
   const cat = S.prc || "todos", L = PRONTOS.filter(m => cat === "todos" || m.cat.includes(cat)); let h = "";
   h += `<div class="chips">${PR_CAT.map(([k, n]) => `<button class="chip" data-a="prcat" data-v="${k}" aria-pressed="${cat === k}">${n}</button>`).join("")}</div>`;
-  h += L.map(m => { const ab = S.prop === m.id, nx = m.t.reduce((s, t) => s + t[1].length, 0); return `<div class="card xmdl${ab ? " on" : ""}"><button class="xmdlh" data-a="prop" data-id="${m.id}"><em>${m.ic}</em><span><b>${esc(m.nome)}</b><small>${m.t.length > 1 ? m.t.length + " treinos · " : ""}${nx} exercícios · ${esc(m.nivel)} · ${m.min} min</small></span><span class="chev">${ab ? "⌃" : "⌄"}</span></button>${ab ? (m.obs ? `<p class="sub" style="margin:8px 2px 0;font-size:13px">ℹ️ ${esc(m.obs)}</p>` : "") + m.t.map(([g, ex, ob]) => `<div class="xmdlt"><b>${esc(g)}</b>${ob ? `<small class="sub" style="display:block;margin:2px 0 4px">${esc(ob)}</small>` : ""}${ex.map(e => `<div class="kv"><span>${esc(e.n)}</span><b>${e.s}×${esc(e.r)}</b></div>`).join("")}</div>`).join("") + `<div class="row" style="margin:10px 0 0">${al ? `<button class="btn" style="margin:0;flex:1" data-a="prusar" data-id="${m.id}">Aplicar em ${esc(pn1(al.nome))}</button>` : `<button class="btn" style="margin:0;flex:1" data-a="prescolhe" data-id="${m.id}">Usar em um aluno</button>`}<button class="btn alt" style="margin:0;flex:1" data-a="prsalva" data-id="${m.id}">Salvar em Meus treinos</button></div>` : ""}</div>` }).join("");
-  if (S.prEsc) { const m = PRONTOS.find(x => x.id === S.prEsc); h += `<div class="sheetbg" data-a="prescx"><div class="sheet" data-a="noop" role="dialog" aria-modal="true" aria-label="Escolher aluno"><div class="exh" style="margin-bottom:8px"><b style="font-size:17px">Aplicar "${esc(m ? m.nome : "")}" em…</b><button class="x" data-a="prescx" aria-label="Fechar">×</button></div><div class="card list" style="margin:0;padding:0 14px;max-height:55vh;overflow:auto">${D.alunos.slice().sort((a, b) => a.nome.localeCompare(b.nome)).map(a => li("👤", esc(a.nome), `${treinosDe(a).length} treinos na ficha`, "", `data-a="prusar" data-id="${S.prEsc}" data-al="${a.id}"`)).join("")}</div></div></div>` }
+  h += L.map(m => { const ab = S.prop === m.id, nx = m.t.reduce((s, t) => s + t[1].length, 0); return `<div class="card xmdl${ab ? " on" : ""}"><button class="xmdlh" data-a="prop" data-id="${m.id}"><em>${m.ic}</em><span><b>${esc(m.nome)}</b><small>${m.t.length > 1 ? m.t.length + " treinos · " : ""}${nx} exercícios · ${esc(m.nivel)} · ${m.min} min</small></span><span class="chev">${ab ? "⌃" : "⌄"}</span></button>${ab ? (m.obs ? `<p class="sub" style="margin:8px 2px 0;font-size:13px">ℹ️ ${esc(m.obs)}</p>` : "") + m.t.map(([g, ex, ob]) => `<div class="xmdlt"><b>${esc(g)}</b>${ob ? `<small class="sub" style="display:block;margin:2px 0 4px">${esc(ob)}</small>` : ""}${ex.map(e => `<div class="kv"><span>${esc(e.n)}</span><b>${e.s}×${esc(e.r)}</b></div>`).join("")}</div>`).join("") + `<div class="row" style="margin:10px 0 0">${al ? `<button class="btn" style="margin:0;flex:1" data-a="prusar" data-id="${m.id}">Aplicar em ${esc(pn1(al.nome))}</button>` : `<button class="btn" style="margin:0;flex:1" data-a="prescolhe" data-id="${m.id}">Usar em um aluno</button>`}<button class="btn alt" style="margin:0;flex:1" data-a="pred" data-id="${m.id}">✏️ Ajustar</button></div><button class="lnk" style="margin-top:10px" data-a="prsalva" data-id="${m.id}">💾 Salvar em Meus treinos</button>` : ""}</div>` }).join("");
+  h += prEscSheet();
   return h;
 }
 VX.prontos = () => {
   if (S.role === "aluno") { setTimeout(() => go("aluno"), 0); return "" }
   const cat = S.prc || "todos", L = PRONTOS.filter(m => cat === "todos" || m.cat.includes(cat)), al = S.prAl ? alunoById(S.prAl) : null;
   let h = `<button class="back" data-a="go" data-v="${al ? "aplicarm" : "modelos"}">‹ Voltar</button><h1>Treinos prontos</h1><p class="sub">Modelos do Pulso. Use ${al ? "na ficha de " + esc(pn1(al.nome)) : "em um aluno"} ou salve em Meus treinos para editar.</p>`;
-  h += prLista(al);
+  h += prLista(al) + prApSheet();
   return h;
 };
 AX.tpt = d => { S.tpt = d.v; S.prop = null; return keep() };
@@ -5307,13 +5310,171 @@ AX.prcat = d => { S.prc = d.v; return keep() };
 AX.prop = d => { S.prop = S.prop === d.id ? null : d.id; return keep() };
 AX.prescolhe = d => { S.prEsc = d.id; return keep() };
 AX.prescx = () => { S.prEsc = null; return keep() };
-AX.prsalva = async d => { const m = PRONTOS.find(x => x.id === d.id); if (!m) return; const r = await sb.from("modelos").insert({ nome: m.nome, treinos: prTreinos(m) }); if (r.error) return fail(r.error); await loadPro(); S.tpt = "meus"; toast("Salvo em Meus treinos ✅"); return keep() };
-AX.prusar = async d => {
-  const m = PRONTOS.find(x => x.id === d.id), a = alunoById(d.al || S.prAl || S.sel); if (!m || !a) return; S.prEsc = null;
-  let p = perDe(a); if (!p) { const fim = dLoc(new Date(Date.now() + 40 * 864e5)); const r = await sb.from("periodizacoes").insert({ aluno_id: a.id, fim, nome: m.nome }); if (r.error) return fail(r.error); await loadPro(); p = perDe(a) }
-  const base = treinosDe(a).length, r = await sb.from("treinos").insert(prTreinos(m).map((t, i) => ({ aluno_id: a.id, periodizacao_id: p.id, ordem: base + i, grupo: t.grupo, orientacoes: t.orientacoes, exercicios: t.exercicios })));
-  if (r.error) return fail(r.error); await loadPro(); S.sel = a.id; S.prAl = null; toast(`"${m.nome}" aplicado em ${pn1(a.nome)} ✅`); return go("detalhe");
+AX.prsalva = async d => { const m = PRONTOS.find(x => x.id === d.id); if (!m) return; const r = await sb.from("modelos").insert({ nome: m.nome, treinos: prTreinosDe(m) }); if (r.error) return fail(r.error); await loadPro(); S.tpt = "meus"; toast("Salvo em Meus treinos ✅"); return keep() };
+function prEscSheet() { let h = ""; if (S.prEsc) { const m = PRONTOS.find(x => x.id === S.prEsc); h += `<div class="sheetbg" data-a="prescx"><div class="sheet" data-a="noop" role="dialog" aria-modal="true" aria-label="Escolher aluno"><div class="exh" style="margin-bottom:8px"><b style="font-size:17px">Aplicar "${esc(m ? m.nome : "")}" em…</b><button class="x" data-a="prescx" aria-label="Fechar">×</button></div><div class="card list" style="margin:0;padding:0 14px;max-height:55vh;overflow:auto">${D.alunos.slice().sort((a, b) => a.nome.localeCompare(b.nome)).map(a => li("👤", esc(a.nome), `${treinosDe(a).length} treinos na ficha`, "", `data-a="prusar" data-id="${S.prEsc}" data-al="${a.id}"`)).join("")}</div></div></div>` } return h }
+
+// ---------- 2026-12-18: ajustar treino pronto antes de usar + aplicar sem bagunçar + programas com fases trancadas ----------
+// Programas: fases (id do treino pronto, semanas). Aplicar uma fase oferece aplicar dela até o fim.
+const PROGS = {
+  pz: { n: "Macro hipertrofia 16 sem", f: [["pz1", 4], ["pz2", 4], ["pz3", 4], ["pz4", 4]] },
+  pe: { n: "Macro emagrecimento 12 sem", f: [["pe1", 4], ["pe2", 4], ["pe3", 4]] },
+  pg: { n: "Macro glúteo 12 sem", f: [["pg1", 4], ["pg2", 4], ["pg3", 4]] },
+  pb: { n: "Blocos de força", f: [["pb1", 4], ["pb2", 3], ["pb3", 3]] }
 };
+const progDe = id => { for (const k in PROGS) { const i = PROGS[k].f.findIndex(x => x[0] === id); if (i >= 0) return { k, P: PROGS[k], i } } return null };
+const faseCurta = m => { const n = String(m.nome || ""), i = n.indexOf("· "); return (i >= 0 ? n.slice(i + 2) : n).replace(/\s*\((sem|\d)[^)]*\)\s*$/, "").replace(/^\w/, c => c.toUpperCase()) };
+const prObj = m => m.cat.includes("emag") ? "Emagrecimento" : m.cat.includes("forca") && !m.cat.includes("hiper") ? "Força" : m.cat.includes("corrida") || m.cat.includes("cond") ? "Condicionamento" : "Hipertrofia";
+const progInfo = p => p && p.auto && p.auto.prog ? p.auto.prog : null;
+
+// ===== 1) Ajustar o treino pronto (cópia; o modelo do Pulso não muda) =====
+AX.pred = d => { const m = PRONTOS.find(x => x.id === d.id); if (!m) return; S.pe = { id: m.id, T: JSON.parse(JSON.stringify(prTreinos(m))), tab: 0, op: {}, sel: [], menu: null, pk: null }; S.peOrig = JSON.stringify(S.pe.T); return go("prontoed") };
+const peMod = () => S.pe && JSON.stringify(S.pe.T) !== S.peOrig;
+const peEx = () => S.pe.T[S.pe.tab].exercicios;
+VX.prontoed = () => {
+  const p = S.pe, m = p && PRONTOS.find(x => x.id === p.id); if (!m) { setTimeout(() => go("prontos"), 0); return "" }
+  const t = p.T[p.tab], ex = t.exercicios;
+  let h = `<button class="back" data-a="pedx">‹ Treinos prontos</button><h1>${esc(m.nome)}</h1><p class="sub">Ajuste à vontade. É uma cópia: o modelo do Pulso continua igual.${peMod() ? ` <button class="lnk" data-a="pereset">Desfazer tudo</button>` : ""}</p>`;
+  if (p.T.length > 1) h += `<div class="htabs" style="margin:0 0 12px">${p.T.map((x, k) => `<button data-a="petab" data-v="${k}" aria-pressed="${k === p.tab}">${esc(x.grupo.split(" · ")[0])}</button>`).join("")}</div>`;
+  h += `<p class="sub" style="margin:0 0 10px"><b style="color:var(--ink)">${esc(t.grupo)}</b> · ${ex.length} exercício${ex.length === 1 ? "" : "s"}</p>`;
+  if (p.sel.length) { const n = p.sel.length, temCj = p.sel.some(i => ex[i] && ex[i].cj); h += `<div class="fsel fsel2"><div class="exh" style="width:100%"><b>${n} selecionado${n > 1 ? "s" : ""}</b><button data-a="peselx" aria-label="Limpar seleção">✕</button></div><div class="fsela">${n >= 2 && n <= 6 ? `<button data-a="pecj">🔗 Combinar em ${cjNome(n)}</button>` : n === 1 ? `<span class="sub" style="font-size:12px">Marque 2 ou 3 para fazer bi-set ou tri-set</span>` : ""}${temCj ? `<button data-a="pecjx">✂ Separar</button>` : ""}<button data-a="peseldel" style="color:#ff8589">🗑 Apagar</button></div></div>` }
+  h += `<button class="btn alt" style="margin:0 0 12px" data-a="pepk" data-e="-1">+ Adicionar exercício</button>`;
+  h += `<div class="exh" style="margin:0 0 8px"><b style="font-size:12px;color:var(--mute)">MARQUE ☐ PARA COMBINAR EM BI-SET</b></div>`;
+  const cjs = [...new Set(ex.filter(x => x.cj).map(x => x.cj))];
+  ex.forEach((e, i) => {
+    const op = !!p.op[p.tab + ":" + i], cji = cjInfo(ex, i), cjL = cji ? String.fromCharCode(65 + cjs.indexOf(e.cj)) : "";
+    h += `<div class="card fx${op ? " op" : ""}${cji ? " cjx" + (cji.pos === 0 ? " cjI" : "") + (cji.pos === cji.n - 1 ? " cjF" : "") : ""}">${cji && cji.pos === 0 ? `<div class="cjtag">🔗 ${cjNome(cji.n).toUpperCase()} ${cjL} · sem descanso entre eles</div>` : ""}<div class="fxh"><input type="checkbox" data-pes="${i}" ${p.sel.includes(i) ? "checked" : ""} aria-label="Selecionar ${esc(e.n)}">${thEx(e.n)}<button class="fn" data-a="peop" data-i="${i}"><b>${cji ? `<span class="cjn">${cjL}${cji.pos + 1}</span> ` : ""}${esc(e.n)}</b><small>${esc(resumo(e)) || ""}</small></button><button class="chv fmn" data-a="pemenu" data-i="${i}" aria-label="Opções de ${esc(e.n)}">⋯</button><button class="chv" data-a="peop" data-i="${i}" aria-label="${op ? "Recolher" : "Expandir"}">⌄</button></div>`;
+    if (op) {
+      const ult = !cji || cji.pos === cji.n - 1, mets = METODOS.filter(x => !["Bi-set", "Tri-set", "Circuito"].includes(x));
+      h += `<div class="fxb"><div class="kv" style="align-items:center"><span>Séries</span><span class="gst"><button data-a="pestep" data-i="${i}" data-d="-1" aria-label="Menos séries">−</button><b>${esc(e.s)}</b><button data-a="pestep" data-i="${i}" data-d="1" aria-label="Mais séries">+</button></span></div><div class="f3" style="margin-top:8px"><div><label>Repetições</label><input data-pef="${i}" data-k="r" value="${esc(e.r)}"></div><div><label>Intervalo</label><input data-pef="${i}" data-k="i" inputmode="numeric" value="${ult ? esc(e.i ?? "") : ""}" placeholder="${ult ? "seg" : "sem descanso"}"${ult ? "" : " disabled"}></div><div><label>Esforço</label><select data-pef="${i}" data-k="rir">${["", "0", "1-2", "1-3", "2-3", "3-4", "4+"].map(r => `<option value="${r}"${(e.rir || "") === r ? " selected" : ""}>${r ? "RIR " + r : "Sem RIR"}</option>`).join("")}</select></div></div><div class="f2" style="margin-top:6px"><div><label>Método</label>${e.cj ? `<input value="${esc(e.m)}" disabled>` : `<select data-pef="${i}" data-k="m">${mets.map(x => `<option${(e.m || "Normal") === x ? " selected" : ""}>${x}</option>`).join("")}</select>`}</div><div><label>Cadência</label><input data-pef="${i}" data-k="k" placeholder="2-0-2" value="${esc(e.k || "")}"></div></div><label style="font-size:12px;color:var(--mute);margin:8px 0 4px;display:block;font-weight:600">Observação técnica</label><input data-pef="${i}" data-k="o" placeholder="Ex.: desça até 90°" value="${esc(e.o || "")}" style="margin:0"><div class="fxa"><button class="mini" data-a="pepk" data-e="${i}">🔄 Trocar exercício</button><button class="mini" data-a="pedup" data-i="${i}">⧉ Duplicar</button></div></div>`;
+    }
+    h += `</div>`;
+  });
+  h += `<div class="row" style="margin:14px 0 0"><button class="btn" style="margin:0;flex:1" data-a="prescolhe" data-id="${m.id}">Usar em um aluno</button><button class="btn alt" style="margin:0;flex:1" data-a="prsalva" data-id="${m.id}">Salvar em Meus treinos</button></div>`;
+  if (p.menu != null && ex[p.menu]) { const i = p.menu, e = ex[i]; h += `<div class="sheetbg" data-a="pemenux"><div class="sheet" data-a="noop" role="dialog" aria-modal="true" aria-label="Opções do exercício"><div class="exh" style="margin-bottom:6px"><b style="font-size:17px">${esc(e.n)}</b><button class="x" data-a="pemenux" aria-label="Fechar">×</button></div><div class="card list" style="margin:0;padding:0 14px">${li("🔄", "Trocar exercício", "Mantém séries, repetições e descanso", "", `data-a="pepk" data-e="${i}"`)}${li("⧉", "Duplicar", "", "", `data-a="pedup" data-i="${i}"`)}${li("🗑", "Excluir", "", "", `data-a="pedel" data-i="${i}"`)}</div></div></div>` }
+  h += pePick() + prEscSheet() + prApSheet();
+  return h;
+};
+function pePick() {
+  const p = S.pe && S.pe.pk; if (!p) return "";
+  const t = S.pe.T[S.pe.tab], e = p.e >= 0 ? t.exercicios[p.e] : null, gs = Object.keys(LIB), g = p.g || (e ? grpDe(e.n) : gs[0]), q = semAc(p.q || "").trim(), usados = new Set(t.exercicios.map(x => x.n));
+  const L = q.length >= 2 ? gs.flatMap(k => LIB[k].map(n => [k, n])).filter(([, n]) => semAc(n).includes(q)).slice(0, 60) : (LIB[g] || []).map(n => [g, n]);
+  return `<div class="xovl gpov" data-a="pepkx"><div class="xshx gpsh" data-a="noop" role="dialog" aria-label="Escolher exercício"><div class="exh"><b>${e ? "Trocar " + esc(e.n) : "Adicionar exercício"}</b><button class="x" data-a="pepkx" aria-label="Fechar">✕</button></div><input id="peq" type="search" placeholder="Buscar exercício" value="${esc(p.q || "")}" autocomplete="off"><div class="chips gpg">${gs.map(k => `<button class="chip" data-a="pepkg" data-g="${esc(k)}" aria-pressed="${!q && k === g}">${esc(k)}</button>`).join("")}</div><div class="gpl">${L.map(([k, n]) => { const gi = gifId(n); return `<button class="gpi${usados.has(n) ? " us" : ""}" data-a="pepkok" data-n="${esc(n)}">${gi ? `<img src="${GIFB + gi}/0.jpg" alt="" loading="lazy">` : `<span class="gph">🏋️</span>`}<span><b>${esc(n)}</b>${q ? `<small>${esc(k)}</small>` : usados.has(n) ? `<small>já está neste treino</small>` : ""}</span></button>` }).join("") || `<p class="empty">Nada encontrado.</p>`}</div></div></div>`;
+}
+AX.pedx = () => go("prontos");
+AX.pereset = () => { S.pe.T = JSON.parse(S.peOrig); S.pe.sel = []; S.pe.op = {}; toast("Voltou ao modelo original"); return keep() };
+AX.petab = d => { S.pe.tab = +d.v; S.pe.sel = []; return keep() };
+AX.peop = d => { const k = S.pe.tab + ":" + d.i; S.pe.op[k] = !S.pe.op[k]; return keep() };
+AX.pemenu = d => { S.pe.menu = +d.i; return keep() };
+AX.pemenux = () => { S.pe.menu = null; return keep() };
+AX.pestep = d => { const ex = peEx(), e = ex[+d.i], s = Math.max(1, Math.min(12, (parseInt(e.s) || 1) + +d.d)); if (e.cj) ex.forEach(x => { if (x.cj === e.cj) x.s = s }); else e.s = s; return keep() };
+AX.pedup = d => { const ex = peEx(), c = JSON.parse(JSON.stringify(ex[+d.i])); if (c.cj) { delete c.cj; c.m = "Normal"; if (c.i === "" || c.i == null) c.i = 60 } ex.splice(+d.i + 1, 0, c); S.pe.menu = null; cjNorm(ex); return keep() };
+AX.pedel = d => { const ex = peEx(); ex.splice(+d.i, 1); cjNorm(ex); S.pe.menu = null; S.pe.sel = []; return keep() };
+AX.peselx = () => { S.pe.sel = []; return keep() };
+AX.peseldel = () => { const t = S.pe.T[S.pe.tab]; t.exercicios = t.exercicios.filter((_, k) => !S.pe.sel.includes(k)); cjNorm(t.exercicios); S.pe.sel = []; return keep() };
+AX.pecj = () => { const t = S.pe.T[S.pe.tab], ex = t.exercicios, sel = [...S.pe.sel].sort((a, b) => a - b), it = sel.map(k => ex[k]), s = Math.max(...it.map(e => parseInt(e.s) || 3)), id = "cj" + Date.now().toString(36), resto = ex.filter((_, k) => !sel.includes(k)), pos = ex.slice(0, sel[0]).filter((_, k) => !sel.includes(k)).length; it.forEach((e, k) => { e.cj = id; e.s = s; if (k < it.length - 1) e.i = ""; else if (e.i === "" || e.i == null) e.i = 60 }); t.exercicios = [...resto.slice(0, pos), ...it, ...resto.slice(pos)]; cjNorm(t.exercicios); S.pe.sel = []; toast(`${cjNome(it.length)} criado 🔗`); return keep() };
+AX.pecjx = () => { const ex = peEx(); S.pe.sel.forEach(k => { const e = ex[k]; if (e && e.cj) { delete e.cj; e.m = "Normal"; if (e.i === "" || e.i == null) e.i = 60 } }); cjNorm(ex); S.pe.sel = []; return keep() };
+AX.pepk = d => { S.pe.menu = null; S.pe.pk = { e: +d.e, q: "", g: null }; return keep() };
+AX.pepkx = () => { S.pe.pk = null; return keep() };
+AX.pepkg = d => { S.pe.pk.g = d.g; S.pe.pk.q = ""; return keep() };
+AX.pepkok = d => { const p = S.pe.pk, ex = peEx(); if (p.e >= 0) { const old = ex[p.e], n = genNovo(d.n, old); ["rir", "k", "cj", "o"].forEach(k => { if (old[k] != null && !(k === "o" && old.n !== d.n)) n[k] = old[k] }); n.m = old.m || "Normal"; if (old.cj) n.i = old.i; delete n.o; ex[p.e] = n } else ex.push(genNovo(d.n)); S.pe.pk = null; toast(p.e >= 0 ? "Trocado · séries e descanso mantidos" : "Exercício adicionado"); return keep() };
+document.addEventListener("input", ev => { const t = ev.target; if (t && t.id === "peq" && S.pe && S.pe.pk) { S.pe.pk.q = t.value; clearTimeout(S.peqT); S.peqT = setTimeout(keep, 200) } });
+document.addEventListener("change", ev => { const t = ev.target; if (!t || !t.dataset || !S.pe) return; if (t.dataset.pes != null) { const i = +t.dataset.pes; S.pe.sel = t.checked ? [...S.pe.sel, i] : S.pe.sel.filter(x => x !== i); return keep() } if (t.dataset.pef != null) { const e = peEx()[+t.dataset.pef]; if (!e) return; const k = t.dataset.k, v = t.value; if (k === "i") e.i = v === "" ? "" : +v || 0; else if (v === "" && k !== "m") delete e[k]; else e[k] = v; return keep() } });
+// treinos do modelo (com os ajustes, se houver)
+const prTreinosDe = m => S.pe && S.pe.id === m.id && peMod() ? JSON.parse(JSON.stringify(S.pe.T)) : prTreinos(m);
+
+// ===== 2) Aplicar sem bagunçar =====
+AX.prusar = d => { const a = alunoById(d.al || S.prAl || S.sel); if (!a) return; S.prEsc = null; const pg = progDe(d.id), A = perDe(a); S.prAp = { id: d.id, al: a.id, modo: A && A.fim && A.fim >= hoje() ? "prox" : "subs", prog: !!pg, lib: "auto", pago: true, cad: true, sem: 4 }; return keep() };
+AX.prapx = () => { S.prAp = null; return keep() };
+AX.prapset = d => { S.prAp[d.k] = d.v; return keep() };
+document.addEventListener("change", ev => { const t = ev.target; if (!t || !t.dataset || !t.dataset.prap || !S.prAp) return; S.prAp[t.dataset.prap] = t.type === "checkbox" ? t.checked : t.value; keep() });
+function prApDatas(o, a, m) {
+  const A = perDe(a), pg = progDe(m.id); let ini = hoje();
+  if (o.modo === "prox" && A && A.fim && A.fim >= hoje()) ini = dPlus(A.fim, 1);
+  const fs = o.prog && pg ? pg.P.f.slice(pg.i) : [[m.id, +o.sem || 4]];
+  return fs.map(([id, w]) => { const i0 = ini, f0 = dPlus(i0, w * 7 - 1); ini = dPlus(f0, 1); return { id, w, ini: i0, fim: f0, m: PRONTOS.find(x => x.id === id) } });
+}
+function prApSheet() {
+  const o = S.prAp; if (!o) return ""; const m = PRONTOS.find(x => x.id === o.id), a = alunoById(o.al); if (!m || !a) return "";
+  const A = perDe(a), pg = progDe(m.id), F = prApDatas(o, a, m), nm = esc(pn1(a.nome));
+  const op = (k, ic, t, s) => `<button class="${o.modo === k ? "on" : ""}" data-a="prapset" data-k="modo" data-v="${k}" aria-pressed="${o.modo === k}"><em>${ic}</em><span><b>${t}</b><small>${s}</small></span></button>`;
+  let h = `<div class="sheetbg" data-a="prapx"><div class="sheet" data-a="noop" role="dialog" aria-modal="true" aria-label="Aplicar treino" style="max-height:90vh;overflow:auto"><div class="exh" style="margin-bottom:2px"><b style="font-size:17px">Aplicar em ${nm}</b><button class="x" data-a="prapx" aria-label="Fechar">×</button></div><p class="sub" style="margin:0 0 4px">${A ? `Rotina atual: <b>${esc(A.nome)}</b>${A.fim ? ` · ${A.fim < hoje() ? "venceu" : "vence"} em ${br(A.fim).slice(0, 5)}` : ""}` : "Sem rotina ativa agora."}</p>`;
+  h += `<div class="xgoal" style="margin:10px 0 6px">${A && A.fim && A.fim >= hoje() ? op("prox", "⏭", "Começar quando a atual acabar", `Entra sozinha em ${br(dPlus(A.fim, 1)).slice(0, 5)}. Até lá ${nm} segue na atual`) : ""}${op("subs", "🔁", A ? "Substituir agora" : "Começar agora", A ? "A atual vai para o histórico, com cargas e execuções" : "Entra na ficha hoje")}${A ? op("junt", "➕", "Juntar na rotina atual", "Para treino avulso: mobilidade, abdômen, aeróbico") : ""}</div>`;
+  if (o.modo !== "junt") {
+    h += `<div class="card" style="margin:8px 0 0">`;
+    if (pg) h += `<label class="tg" style="padding-top:0"><span><b>🗂 Aplicar o programa completo</b><small>${pg.P.f.length - pg.i} fase${pg.P.f.length - pg.i > 1 ? "s" : ""} · ${F.reduce((s, f) => s + f.w, 0)} semanas. Só a primeira aparece para o aluno</small></span><input type="checkbox" data-prap="prog" ${o.prog ? "checked" : ""}></label>`;
+    if (!(pg && o.prog)) h += `<div class="f2" style="margin:${pg ? "8px" : "0"} 0 4px"><div><label>Começa</label><input value="${br(F[0].ini).slice(0, 5)}" disabled></div><div><label>Duração</label><select data-prap="sem">${[3, 4, 5, 6, 8].map(w => `<option value="${w}"${+o.sem === w ? " selected" : ""}>${w} semanas</option>`).join("")}</select></div></div>`;
+    h += `<div class="card list" style="margin:8px 0 0;padding:0 14px">${F.map((f, k) => li(k ? "🔒" : "▶", esc(faseCurta(f.m)), `${br(f.ini).slice(0, 5)} → ${br(f.fim).slice(0, 5)} · ${f.w} semanas · ${f.m.t.length} treinos`, `<span class="sub" style="margin:0;font-size:12px;white-space:nowrap">${k ? "libera " + br(f.ini).slice(0, 5) : f.ini === hoje() ? "hoje" : br(f.ini).slice(0, 5)}</span>`, `data-a="noop"`)).join("")}</div>`;
+    if (F.length > 1) h += `<p class="sub" style="margin:12px 0 0;font-weight:600;color:var(--ink)">Liberar as próximas fases</p><div class="htabs" style="margin:6px 0 0"><button data-a="prapset" data-k="lib" data-v="auto" aria-pressed="${o.lib === "auto"}">🔓 Sozinha, no dia</button><button data-a="prapset" data-k="lib" data-v="rev" aria-pressed="${o.lib === "rev"}">👀 Eu reviso antes</button></div><p class="sub" style="margin:6px 0 0;font-size:12.5px">${o.lib === "auto" ? "Às 6h do dia a fase entra e o aluno recebe aviso." : "Cada fase aparece em Precisa de você para aprovar. Sem sua aprovação, ela não entra."}</p>`;
+    h += `<label class="tg"><span><b>💳 Só liberar com o plano em dia</b><small>Se a mensalidade vencer, a fase espera o pagamento</small></span><input type="checkbox" data-prap="pago" ${o.pago ? "checked" : ""}></label>${F.length > 1 ? `<label class="tg"><span><b>🔒 Mostrar a próxima fase com cadeado</b><small>O aluno vê que tem mais vindo, sem ver os exercícios</small></span><input type="checkbox" data-prap="cad" ${o.cad ? "checked" : ""}></label>` : ""}</div>`;
+  }
+  h += `${S.pe && S.pe.id === m.id && peMod() ? `<p class="sub" style="margin:10px 2px 0;font-size:12.5px">✏️ Vai com os seus ajustes${F.length > 1 && o.modo !== "junt" ? " na primeira fase" : ""}.</p>` : ""}<button class="btn" data-a="prapl">${o.modo === "junt" ? "Juntar na rotina atual" : F.length > 1 ? `Aplicar programa em ${nm}` : `Aplicar em ${nm}`}</button></div></div>`;
+  return h;
+}
+AX.prapl = async () => {
+  const o = S.prAp, m = o && PRONTOS.find(x => x.id === o.id), a = o && alunoById(o.al); if (!m || !a) return; const A = perDe(a), agora = new Date().toISOString(), tsDe = (mm, k) => k === 0 ? prTreinosDe(mm) : prTreinos(mm);
+  if (o.modo === "junt" && A) { const base = treinosDe(a).length, r = await sb.from("treinos").insert(prTreinosDe(m).map((t, i) => ({ aluno_id: a.id, periodizacao_id: A.id, ordem: base + i, grupo: t.grupo, orientacoes: t.orientacoes, exercicios: t.exercicios }))); if (r.error) return fail(r.error); S.prAp = null; await loadPro(); S.sel = a.id; S.prAl = null; toast(`Juntado na rotina de ${pn1(a.nome)} ✅`); return go("detalhe") }
+  const F = prApDatas(o, a, m), pg = progDe(m.id), g = "pg" + Date.now().toString(36), agora0 = F[0].ini <= hoje(), criadas = [];
+  let prev = agora0 ? null : (A ? A.id : null);
+  for (let k = 0; k < F.length; k++) {
+    const f = F[k], ativa = k === 0 && agora0, st = ativa ? "ativa" : k === 0 || o.lib === "auto" ? "agendada" : "rascunho";
+    const auto = F.length > 1 || o.pago ? { prog: { g, id: pg ? pg.k : f.id, nome: F.length > 1 ? pg.P.n : m.nome, k: (pg && o.prog ? pg.i : 0) + k + 1, n: pg && o.prog ? pg.P.f.length : 1, pago: !!o.pago, cad: !!o.cad } } : null;
+    const r = await sb.from("periodizacoes").insert({ aluno_id: a.id, nome: F.length > 1 ? faseCurta(f.m) : m.nome, inicio: f.ini, fim: f.fim, objetivo: prObj(f.m), nivel: f.m.nivel, orientacoes: f.m.obs || null, status: st, status_em: agora, origem: prev, auto }).select().single();
+    if (r.error) { for (const id of criadas) { await sb.from("treinos").delete().eq("periodizacao_id", id); await sb.from("periodizacoes").delete().eq("id", id) } return fail(r.error) }
+    criadas.push(r.data.id);
+    const r2 = await sb.from("treinos").insert(tsDe(f.m, k).map((t, i) => ({ aluno_id: a.id, periodizacao_id: r.data.id, ordem: i, grupo: t.grupo, orientacoes: t.orientacoes, exercicios: t.exercicios, arquivado: !ativa, arquivado_em: ativa ? null : agora })));
+    if (r2.error) { for (const id of criadas) { await sb.from("treinos").delete().eq("periodizacao_id", id); await sb.from("periodizacoes").delete().eq("id", id) } return fail(r2.error) }
+    prev = r.data.id;
+  }
+  if (agora0 && A) { await sb.from("periodizacoes").update({ status: "arquivada", status_em: agora }).eq("id", A.id); await sb.from("treinos").update({ arquivado: true, arquivado_em: agora }).eq("periodizacao_id", A.id).eq("arquivado", false) }
+  S.prAp = null; S.pe = null; S.prAl = null; await loadPro(); S.sel = a.id; S.inRot = false;
+  toast(F.length > 1 ? `Programa aplicado · ${F.length} fases ✅` : agora0 ? `"${m.nome}" aplicado em ${pn1(a.nome)} ✅` : `Agendado para ${br(F[0].ini).slice(0, 5)} ✅`); return go("detalhe");
+};
+
+// ===== 3) Programa na ficha do aluno: linha do tempo, liberar, empurrar datas =====
+const progFases = (a, g) => D.per.filter(p => p.aluno_id === a.id && progInfo(p) && progInfo(p).g === g && ["ativa", "agendada", "rascunho", "arquivada"].includes(p.status || "ativa")).sort((x, y) => String(x.inicio).localeCompare(String(y.inicio)));
+function progAtual(a) { const L = D.per.filter(p => p.aluno_id === a.id && progInfo(p) && ["ativa", "agendada", "rascunho"].includes(p.status || "ativa") && progInfo(p).n > 1); if (!L.length) return null; L.sort((x, y) => String(x.inicio).localeCompare(String(y.inicio))); return progInfo(L[0]).g }
+function progCard(a) {
+  const g = progAtual(a); if (!g) return ""; const F = progFases(a, g), pi = progInfo(F[F.length - 1]), ini = F[0].inicio, fim = F[F.length - 1].fim, tot = Math.max(1, Math.round((Date.parse(fim) - Date.parse(ini)) / 6048e5)), sem = Math.min(tot, Math.max(0, Math.floor((Date.parse(hoje()) - Date.parse(ini)) / 6048e5) + 1)), at = F.find(p => (p.status || "ativa") === "ativa"), vencido = a.vencimento && a.vencimento < hoje();
+  let h = `<div class="card nucard" style="border:1px solid var(--ac)"><div class="exh"><b>🗂 ${esc(pi.nome)}</b>${pi.pago ? `<span class="tag ${vencido ? "wn" : "ok"}">${vencido ? "plano vencido" : "plano em dia"}</span>` : ""}</div><p class="sub" style="margin:4px 0 0">${sem ? `Semana ${sem} de ${tot}${at ? " · fase " + progInfo(at).k + " de " + pi.n + " · termina em " + br(at.fim).slice(0, 5) : ""}` : `Começa em ${br(ini).slice(0, 5)}`}</p><span class="pbar"><i style="width:${Math.round(sem / tot * 100)}%"></i></span>`;
+  h += `<div class="card list" style="margin:10px 0 0;padding:0 14px">${F.map(p => { const st = p.status || "ativa", d = dias(p.inicio), espera = st !== "ativa" && st !== "arquivada" && pi.pago && vencido && d <= 0; const ic = st === "arquivada" ? "✓" : st === "ativa" ? "▶" : "🔒", sub = `${br(p.inicio).slice(0, 5)} → ${br(p.fim).slice(0, 5)} · ${treinosPer(p).length} treinos${st === "rascunho" ? " · aguarda sua aprovação" : ""}`, dir = st === "ativa" ? `<span class="tag ok" style="margin:0">aluno vê</span>` : st === "arquivada" ? `<span class="sub" style="margin:0;font-size:12px">feita</span>` : espera ? `<span class="tag wn" style="margin:0">aguarda pagamento</span>` : `<span class="sub" style="margin:0;font-size:12px;white-space:nowrap">${d <= 0 ? "amanhã cedo" : "em " + d + " d"}</span>`; return li(ic, esc(p.nome), sub, dir, `data-a="pgfase" data-id="${p.id}"`) }).join("")}</div>`;
+  h += `<div class="row" style="margin:10px 0 0;gap:8px"><button class="mini" data-a="pgemp" data-g="${g}">📅 Empurrar datas</button><button class="mini" data-a="rotabrir" data-id="${(at || F.find(p => p.status !== "arquivada") || F[0]).id}">✏️ ${at ? "Abrir fase atual" : "Abrir fase " + progInfo(F.find(p => p.status !== "arquivada") || F[0]).k}</button></div></div>`;
+  if (S.pgF) { const P = D.per.find(x => x.id === S.pgF); if (P) { const st = P.status || "ativa", oc = perOculta(P); h += `<div class="sheetbg" data-a="pgfasex"><div class="sheet" data-a="noop" role="dialog" aria-modal="true" aria-label="Fase"><div class="exh" style="margin-bottom:4px"><b style="font-size:17px">${oc ? "🔒 " : ""}${esc(P.nome)}</b><button class="x" data-a="pgfasex" aria-label="Fechar">×</button></div><p class="sub" style="margin:0 0 10px">${st === "ativa" ? "Fase atual. O aluno está treinando nela." : st === "arquivada" ? "Fase concluída. Fica no histórico." : `Libera em ${br(P.inicio).slice(0, 5)}. ${esc(pn1(a.nome))} ainda não vê.`}</p><div class="card list" style="margin:0;padding:0 14px">${li("✏️", st === "arquivada" ? "Ver a fase" : "Editar a fase", oc ? "Troque exercícios, séries e métodos antes de liberar" : "", "", `data-a="rotabrir" data-id="${P.id}"`)}${oc ? li(st === "rascunho" ? "✅" : "🔓", st === "rascunho" ? "Aprovar para liberar no dia" : "Liberar agora", st === "rascunho" ? `Entra sozinha em ${br(P.inicio).slice(0, 5)}` : "A fase atual vai para o histórico", "", `data-a="${st === "rascunho" ? "pgaprova" : "pglib"}" data-id="${P.id}"`) + li("🗑", "Tirar do programa", "Apaga só esta fase", "", `data-a="pgdel" data-id="${P.id}"`) : ""}</div></div></div>` } }
+  if (S.pgE === g) h += `<div class="sheetbg" data-a="pgempx"><div class="sheet" data-a="noop" role="dialog" aria-modal="true" aria-label="Empurrar datas"><div class="exh" style="margin-bottom:4px"><b style="font-size:17px">📅 Empurrar datas</b><button class="x" data-a="pgempx" aria-label="Fechar">×</button></div><p class="sub" style="margin:0 0 10px">Aluno viajou, ficou doente ou faltou? A fase atual ganha mais dias e as próximas andam juntas.</p><div class="htabs">${[[3, "+3 dias"], [7, "+1 semana"], [14, "+2 semanas"], [-7, "−1 semana"]].map(([n, l]) => `<button data-a="pgempd" data-n="${n}" aria-pressed="${S.pgEd === n}">${l}</button>`).join("")}</div><div class="card list" style="margin:10px 0 0;padding:0 14px">${F.filter(p => p.status !== "arquivada").map(p => li((p.status || "ativa") === "ativa" ? "▶" : "🔒", esc(p.nome), (p.status || "ativa") === "ativa" ? `termina ${br(p.fim).slice(0, 5)} → <b style="color:var(--ac)">${br(dPlus(p.fim, S.pgEd || 7)).slice(0, 5)}</b>` : `libera ${br(p.inicio).slice(0, 5)} → <b style="color:var(--ac)">${br(dPlus(p.inicio, S.pgEd || 7)).slice(0, 5)}</b>`, " ", `data-a="noop"`)).join("")}</div><button class="btn" data-a="pgempok" data-g="${g}">Confirmar</button></div></div>`;
+  return h;
+}
+AX.pgfase = d => { S.pgF = d.id; return keep() };
+AX.pgfasex = () => { S.pgF = null; return keep() };
+AX.pgemp = d => { S.pgE = d.g; S.pgEd = 7; return keep() };
+AX.pgempx = () => { S.pgE = null; return keep() };
+AX.pgempd = d => { S.pgEd = +d.n; return keep() };
+AX.pgempok = async d => {
+  const a = alunoById(S.sel), n = S.pgEd || 7; if (!a) return; const F = progFases(a, d.g).filter(p => p.status !== "arquivada");
+  for (const p of F) { const at = (p.status || "ativa") === "ativa", up = at ? { fim: dPlus(p.fim, n) } : { inicio: dPlus(p.inicio, n), fim: dPlus(p.fim, n) }; if (!at && up.inicio <= hoje()) return toast("Não dá para voltar tanto: uma fase ficaria no passado."); const r = await sb.from("periodizacoes").update(up).eq("id", p.id); if (r.error) return fail(r.error) }
+  S.pgE = null; await loadPro(); toast(n > 0 ? `Datas empurradas ${n === 7 ? "1 semana" : n === 14 ? "2 semanas" : n + " dias"} ✅` : "Datas adiantadas ✅"); return keep();
+};
+AX.pgaprova = async d => { const r = await sb.from("periodizacoes").update({ status: "agendada", status_em: new Date().toISOString() }).eq("id", d.id); if (r.error) return fail(r.error); S.pgF = null; await loadPro(); toast("Aprovada ✅ Entra sozinha no dia"); return keep() };
+AX.pglib = async d => {
+  const P = D.per.find(x => x.id === d.id), a = P && alunoById(P.aluno_id); if (!P || !a) return; if (!confirm(`Liberar "${P.nome}" agora? A fase atual vai para o histórico.`)) return;
+  const agora = new Date().toISOString(), g = progInfo(P) && progInfo(P).g, F = g ? progFases(a, g) : [P], delta = Math.round((Date.parse(hoje()) - Date.parse(P.inicio)) / 864e5), dur = Math.round((Date.parse(P.fim) - Date.parse(P.inicio)) / 864e5);
+  for (const x of F.filter(x => (x.status || "ativa") === "ativa")) { await sb.from("periodizacoes").update({ status: "arquivada", status_em: agora, fim: dPlus(hoje(), -1) }).eq("id", x.id); await sb.from("treinos").update({ arquivado: true, arquivado_em: agora }).eq("periodizacao_id", x.id).eq("arquivado", false) }
+  const r = await sb.from("periodizacoes").update({ status: "ativa", status_em: agora, inicio: hoje(), fim: dPlus(hoje(), dur) }).eq("id", P.id); if (r.error) return fail(r.error);
+  await sb.from("treinos").update({ arquivado: false, arquivado_em: null }).eq("periodizacao_id", P.id);
+  for (const x of F.filter(x => perOculta(x) && x.id !== P.id && x.inicio > P.inicio)) await sb.from("periodizacoes").update({ inicio: dPlus(x.inicio, delta), fim: dPlus(x.fim, delta) }).eq("id", x.id);
+  S.pgF = null; await loadPro(); toast("Fase liberada ✅ O aluno já vê"); return keep();
+};
+AX.pgdel = async d => {
+  const P = D.per.find(x => x.id === d.id); if (!P || !perOculta(P)) return; if (!confirm(`Tirar "${P.nome}" do programa?`)) return;
+  const nx = D.per.find(x => x.origem === P.id); if (nx) await sb.from("periodizacoes").update({ origem: P.origem }).eq("id", nx.id);
+  await sb.from("treinos").delete().eq("periodizacao_id", P.id); const r = await sb.from("periodizacoes").delete().eq("id", P.id); if (r.error) return fail(r.error);
+  S.pgF = null; await loadPro(); toast("Fase retirada"); return keep();
+};
+// lado do aluno: próxima fase com cadeado
+function progAlunoCard(a) {
+  const L = (D.per || []).filter(p => p.aluno_id === a.id && p.status === "agendada" && progInfo(p) && progInfo(p).cad && progInfo(p).n > 1).sort((x, y) => String(x.inicio).localeCompare(String(y.inicio))), P = L[0]; if (!P) return ""; const d = dias(P.inicio); if (d <= 7) return "";
+  const at = (D.per || []).find(p => p.aluno_id === a.id && (p.status || "ativa") === "ativa" && progInfo(p) && progInfo(p).g === progInfo(P).g), pct = at && at.inicio && at.fim ? Math.max(0, Math.min(100, Math.round((Date.parse(hoje()) - Date.parse(at.inicio)) / Math.max(1, Date.parse(at.fim) - Date.parse(at.inicio)) * 100))) : 0;
+  return `<div class="card"><div class="exh"><b>🔒 ${esc(P.nome)}</b><span class="sub" style="margin:0;font-size:12.5px">libera ${br(P.inicio).slice(0, 5)}</span></div><p class="sub" style="margin:4px 0 0">Fase ${progInfo(P).k} de ${progInfo(P).n} · faltam ${d} dias. Faça seus treinos para chegar pronto!</p><span class="pbar"><i style="width:${pct}%"></i></span></div>`;
+}
+
 
 // ---------- SINALIZAÇÃO POR PATOLOGIA ----------
 const PATO = {
