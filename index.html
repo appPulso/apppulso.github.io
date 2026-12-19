@@ -974,7 +974,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.19-04";
+const VERSAO = "2026.12.19-05";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -3729,7 +3729,7 @@ window.addEventListener("online", () => { if (S.role) rtLater() });
 // depois de 1 min fora (rtiVolta), ao reconectar o canal ("reconectou"), ao voltar a internet e no botão recarregar.
 // Rollback: localStorage.setItem("tk_recon15", "1") volta para 15 min.
 const RECON_MS = () => LS.g("tk_recon15") === "1" ? 9e5 : 36e5;
-function reconChecar() { if (S.role && !document.hidden && (!RTI.on || !RTI.ok || Date.now() - RTI.fullAt > RECON_MS())) syncAll() }
+function reconChecar() { if (S.role && !document.hidden && (!RTI.on || !RTI.ok || Date.now() - RTI.fullAt > RECON_MS())) syncAll(); else if (S.role === "pro" && !document.hidden && ["inicio", "feed", "agenda"].includes(S.view)) voltaRapida("3min") }
 setInterval(reconChecar, 180000); // com Realtime ativo: recarga completa de segurança a cada 15 min (antes: 3 min)
 
 // ---------- link público de cadastro ----------
@@ -7415,7 +7415,21 @@ function rtiSub() {
 }
 // volta para o app: só recarrega tudo se ficou fora mais de 1 min ou se o canal não está ativo
 function rtiResub(ms) { clearTimeout(RTI.rsT); const ch = RTI.ch; RTI.rsT = setTimeout(() => { RTI.rsT = null; if (RTI.ch !== ch) return; try { sb.removeChannel(ch) } catch (_) { } rtiSub() }, ms) }
-function rtiVolta() { const fora = RTI.hidAt && Date.now() - RTI.hidAt > 60000; RTI.hidAt = 0; if (!RTI.on || !RTI.ok || fora) rtLater() }
+function rtiVolta() { const fora = RTI.hidAt && Date.now() - RTI.hidAt > 60000, saiu = RTI.hidAt && Date.now() - RTI.hidAt > 5000; RTI.hidAt = 0; if (!RTI.on || !RTI.ok || fora) rtLater(); else if (saiu) voltaRapida("volta") }
+// 2026.12.19-05: conferência rápida (agenda + treinos das últimas 3 h) para o personal. O iPhone derruba a conexão do Realtime
+// quando o app fica em segundo plano; o que o aluno fez nesse meio tempo ("Treinando agora", treino terminado) não chegava
+// até a próxima recarga completa. Rollback: localStorage.setItem("tk_volta_off", "1").
+const VOLTA = { n: 0, em: 0, req: 0 };
+async function voltaRapida(motivo) {
+  if (LS.g("tk_volta_off") === "1" || S.role !== "pro" || !D.me || RTI.busy || Date.now() - VOLTA.em < 20000) return; VOLTA.em = Date.now();
+  try {
+    const desde = new Date(Date.now() - 3 * 36e5).toISOString(); VOLTA.req += 2;
+    const [g, e] = await Promise.all([sb.from("agenda").select("*").eq("personal_id", D.me.id).gte("inicio", desde), sb.from("execucoes").select("*").gte("criado_em", desde)]);
+    if (g.error || e.error || RTI.busy || S.role !== "pro") return;
+    const ids = new Set((g.data || []).map(x => x.id)); (D.agenda || []).filter(x => x.inicio >= desde && !ids.has(x.id)).map(x => x.id).forEach(id => rtiTira("agenda", id));
+    await salvoLocal("volta-" + motivo, [["agenda", g.data || [], "UPSERT", true], ["execucoes", e.data || [], "UPSERT", true]]); VOLTA.n++; rtiRender();
+  } catch (_) { }
+}
 document.addEventListener("visibilitychange", () => { if (document.hidden) RTI.hidAt = Date.now() });
 // carregamentos completos: guarda eventos que chegarem no meio e reaplica no fim (não perde alteração)
 { const _lp = loadPro, _la = loadAluno;
