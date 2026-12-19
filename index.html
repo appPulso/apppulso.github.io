@@ -974,7 +974,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.19-05";
+const VERSAO = "2026.12.19-06";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -2225,6 +2225,7 @@ function bloqInfo(a, P) {
   const d = new Date(a.vencimento + "T12:00:00"); d.setDate(d.getDate() + tol + 1); return { c, desde: ymdL(d), venc: a.vencimento };
 }
 function vBloq(b) {
+  if (b.pro) return vBloqPro();
   if (b.teste) return vTesteFim(b);
   const a = D.aluno, p = D.pers || {}, w = String(p.whatsapp || "").replace(/\D/g, ""), f1 = a.nome.split(" ")[0];
   const txt = String(b.c.txt || "").replace(/\{nome\}/g, f1);
@@ -2410,7 +2411,7 @@ ${op ? `<div class="card list" style="margin:10px 0 0;padding:2px 12px">${ts.map
 function proSit() { sb.rpc("pro_situacao").then(r => { if (r && r.data) { D.sit = r.data; keep() } }).catch(() => { }) }
 function testeCard() {
   const t = D.sit; if (t && typeof t === "object" && typeof t.ativo === "boolean") { if (t.admin || t.pago) return ""; const n = t.teste_ate ? dias(t.teste_ate) : null, u = `${t.alunos}/${t.limite_teste} alunos`;
-    if (!t.ativo) return `<button class="card testc bd" data-a="go" data-v="assin"><span>🔒</span><span><b>Seu teste grátis acabou · modo consulta</b><small>Você vê tudo, mas não cadastra alunos nem edita treinos. Seus alunos treinam por mais 7 dias. Toque para assinar.</small></span></button>`;
+    if (!t.ativo) { const pf = D.me && D.me.plano_fim; return `<button class="card testc bd" data-a="go" data-v="assin"><span>🔒</span><span><b>${pf ? "Seu plano venceu em " + br(pf) : "Seu teste grátis acabou"} · modo consulta</b><small>Você vê tudo, mas não cadastra alunos nem edita treinos. Seus alunos treinam só até o dia seguinte ao vencimento; depois o app deles fica pausado. Toque para ${pf ? "renovar" : "assinar"}.</small></span></button>` }
     return `<button class="card testc${n !== null && n <= 2 ? " wn" : ""}" data-a="go" data-v="assin"><span>🎁</span><span><b>Teste grátis · ${n === 0 ? "acaba hoje" : n === 1 ? "acaba amanhã" : "faltam " + n + " dias"}</b><small>${u} usados · até ${br(t.teste_ate)}. Toque para ver os planos.</small></span></button>` }
   const m = D.me; if (!m || D.admin || !m.teste_ate) return ""; if (m.plano_fim && dias(m.plano_fim) >= 0) return "";
   const n = dias(m.teste_ate);
@@ -2450,7 +2451,7 @@ const TOUR_A = [
 ];
 const tourL = () => S.tour && S.tour.a ? TOUR_A : TOUR;
 function tourDraw() {
-  let o = $("#tour"); if (!S.tour) { if (o) o.remove(); return }
+  let o = $("#tour"); if (!S.tour || (S.role === "aluno" && D.aluno && (bloqInfo(D.aluno, D.pers) || proBloq()))) { if (o) o.remove(); return }
   if (!o) { o = document.createElement("div"); o.id = "tour"; document.body.appendChild(o) }
   if (S.tour.ask) { o.innerHTML = `<div class="tbg"></div><div class="tcard tmid"><p style="font-size:40px;margin:0">👋</p><b>${S.tour.a ? `Bem-vindo(a), ${esc(((D.aluno && D.aluno.nome) || "").split(" ")[0])}!` : "Bem-vindo(a) ao Pulso!"}</b><p>Quer um tour rápido mostrando como usar o app? Leva menos de 1 minuto.</p><button class="btn" data-a="tourgo">Sim, me mostra</button><button class="btn alt" data-a="tourno">Agora não</button><small>Você pode ver depois em ${S.tour.a ? "Menu" : "Perfil"} → Mais opções → Tutorial do app.</small></div>`; return }
   const TL = tourL(), st = TL[S.tour.i], el = st.sel && $(st.sel), n = S.tour.i + 1, ult = n === TL.length;
@@ -2470,7 +2471,7 @@ function proPagCard(P) {
   const sa = (D.proa || []).slice().sort((x, y) => String(y.criado_em).localeCompare(String(x.criado_em)))[0];
   if (sa && sa.status === "ativa") h += `<div class="card okc"><b>🔁 Renovação automática ativa</b><p class="sub" style="margin:6px 0 10px">${money(+sa.valor)} por mês no cartão${sa.proximo ? ` · próxima cobrança em ${br(sa.proximo)}` : ""}.</p><button class="btn alt" data-a="pmcancsub">Cancelar renovação automática</button></div>`;
   else if (sa && sa.status === "pendente" && sa.link) h += `<div class="card"><b>🔁 Falta finalizar a renovação automática</b><p class="sub" style="margin:6px 0 10px">Cadastre o cartão na página do Mercado Pago para ativar.</p><a class="btn" href="${esc(sa.link)}">Finalizar no Mercado Pago</a><button class="btn alt" data-a="pmsubchk">Já finalizei</button><button class="mini" data-a="pmcancsub" style="margin-top:8px">Desistir</button></div>`;
-  else h += `<div class="card"><b>🔁 Mensal com renovação automática</b><p class="sub" style="margin:6px 0 10px">${money(50)} cobrados todo mês no cartão, sem precisar lembrar. Cancele quando quiser.${D.me.teste_ate && dias(D.me.teste_ate) >= 0 ? " Os dias grátis que faltam continuam valendo." : ""}</p>${S.psubform ? `<label for="pmem">E-mail da sua conta Mercado Pago</label><input id="pmem" type="email" autocomplete="email" value="${esc(S.meuEmail || "")}"><button class="btn" data-a="pmassinar">Continuar para o Mercado Pago</button>` : `<button class="btn alt" data-a="pmsubform">Ativar renovação automática</button>`}</div>`;
+  else h += `<div class="card"><b>🔁 Mensal com renovação automática</b><p class="sub" style="margin:6px 0 10px">${money(PLANOS[0].p)} cobrados todo mês no cartão, sem precisar lembrar. Cancele quando quiser.${D.me.teste_ate && dias(D.me.teste_ate) >= 0 ? " Os dias grátis que faltam continuam valendo." : ""}</p>${S.psubform ? `<label for="pmem">E-mail da sua conta Mercado Pago</label><input id="pmem" type="email" autocomplete="email" value="${esc(S.meuEmail || "")}"><button class="btn" data-a="pmassinar">Continuar para o Mercado Pago</button>` : `<button class="btn alt" data-a="pmsubform">Ativar renovação automática</button>`}</div>`;
   return h;
 }
 const proCall = b => mpCall({ alvo: "pro", volta: location.origin + location.pathname, ...b });
@@ -3411,7 +3412,7 @@ function render() {
   else if (S.role === "aluno" && ["ninicio", "nfotos", "nperfil", "naval", "nficha", "ndiario", "navver", "ndieta", "nutricfg"].includes(S.view)) S.view = "aluno";
   else if (S.role === "pro" && ["ninicio", "nperfil", "ndieta"].includes(S.view)) S.view = "inicio";
   if (S.role === "nutri" && ["ninicio", "nfotos"].includes(S.view) && Date.now() - (loadNutri.t || 0) > 6e4) loadNutri().then(() => keep()).catch(() => { });
-  const blq = S.role === "aluno" && D.aluno ? bloqInfo(D.aluno, D.pers) : null;
+  const blq = S.role === "aluno" && D.aluno ? bloqInfo(D.aluno, D.pers) || proBloq() : null;
   if (blq && !["plano", "chat", "senha"].includes(S.view)) nv.hidden = true;
   let html; try { html = blq && !["plano", "chat", "senha"].includes(S.view) ? vBloq(blq) : (V[S.view] || vInicio)() } catch (err) { console.error("view " + S.view, err); html = `<div class="card" style="text-align:center;padding:24px 16px;margin-top:20px"><p style="font-size:38px;margin:0">😕</p><b>Algo deu errado nesta tela</b><p class="sub">Toque abaixo para voltar. Se continuar, feche e abra o app de novo.</p><button class="btn" data-a="go" data-v="${S.role === "aluno" ? "aluno" : "inicio"}">Voltar ao início</button></div>` }
   let fabH = ""; // 2026.12.17-69: botões flutuantes ficam fora da tela (#fabs), nunca dentro do conteúdo
@@ -6801,7 +6802,18 @@ function agoraLista(a) {
   try { add("push", pushCard(false)) } catch (e) { }
   return L;
 }
-function asitCard() { let h = ""; const z = D.asit; if (z && typeof z === "object" && z.personal_ativo === false) h += z.pode_treinar ? `<div class="card testc wn"><span>⏳</span><span><b>Seus treinos seguem liberados até ${br(z.carencia_ate)}</b><small>O plano do seu personal precisa ser renovado. Depois dessa data os treinos ficam só para consulta.</small></span></div>` : `<div class="card testc bd"><span>🔒</span><span><b>Treinos só para consulta</b><small>O plano do seu personal está vencido. Você vê seus treinos, mas novos registros voltam quando ele renovar.</small></span></div>`; return h }
+// 2026.12.19-06: aluno de personal com assinatura do app vencida. Depois da carência (o banco decide: aluno_situacao.pode_treinar)
+// o app fica pausado, como no vencimento do próprio aluno. Contato: WhatsApp do personal, chave Pix dele ou chat.
+function proBloq() { const z = D.asit; return S.role === "aluno" && z && typeof z === "object" && z.personal_ativo === false && z.pode_treinar === false ? { pro: 1, desde: z.carencia_ate } : null }
+function vBloqPro() {
+  const a = D.aluno, p = D.pers || {}, pn = esc(pn1(p.nome || "seu personal")), w = String(p.whatsapp || "").replace(/\D/g, "");
+  const msg = `Oi, ${pn1(p.nome || "")}! Meu app de treino está pausado: a assinatura do Pulso venceu. Consegue renovar para liberar?`;
+  return `<div class="bloqv"><div class="bloqi">🔒</div><h1>Acesso pausado</h1><p class="sub">${esc(pn1(a.nome))}, a assinatura do app de ${pn} venceu. Fale com ${pn} para liberar seus treinos.</p>`
+    + `<div class="xpay3">${w ? `<a href="https://wa.me/${waNum(p.whatsapp)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener"><em>💬</em><span><b>Falar no WhatsApp</b><small>${pn}</small></span></a>` : `<button data-a="go" data-v="chat"><em>💬</em><span><b>Falar com ${pn}</b><small>Pelo chat do app</small></span></button>`}</div>`
+    + (p.pix ? `<div class="card"><b>Chave Pix de ${pn}</b><div class="pixk" style="margin-top:8px">${esc(p.pix)}</div><button class="btn alt" data-a="copypix">Copiar chave Pix</button></div>` : "")
+    + `<p class="sub" style="text-align:center;margin-top:14px">Seus treinos e seu histórico continuam guardados. Assim que ${pn} renovar, tudo volta na hora.</p><button class="lnk" data-a="sair" style="display:block;margin:6px auto">Sair</button></div>`;
+}
+function asitCard() { let h = ""; const z = D.asit; if (z && typeof z === "object" && z.personal_ativo === false) h += z.pode_treinar ? `<div class="card testc wn"><span>⏳</span><span><b>Seus treinos seguem liberados até ${br(z.carencia_ate)}</b><small>O plano do seu personal precisa ser renovado. Depois dessa data o app fica pausado até ele renovar.</small></span></div>` : `<div class="card testc bd"><span>🔒</span><span><b>Treinos só para consulta</b><small>O plano do seu personal está vencido. Você vê seus treinos, mas novos registros voltam quando ele renovar.</small></span></div>`; return h }
 function vAlunoL() {
   const a = D.aluno; if (!a) return vAguarde();
   if (!S.voltaOk && retPend()) return vVolta();
@@ -7300,7 +7312,7 @@ function rtiAplica(p) {
     if (t === "personals") {
       if (ev === "DELETE") { if (od.id && od.id !== (D.me || {}).id && od.id !== (D.pers || {}).id) return; return rtiFallback("personal apagado") }
       if (S.role === "pro" && D.me && nw.id === D.me.id) { D.me = Object.assign({}, D.me, nw); if (typeof applyEstilo === "function") try { applyEstilo() } catch (_) { } }
-      else if (S.role === "aluno" && D.pers && nw.id === D.pers.id) { D.pers = Object.assign({}, D.pers, nw); if (typeof applyEstilo === "function") try { applyEstilo() } catch (_) { } }
+      else if (S.role === "aluno" && D.pers && nw.id === D.pers.id) { D.pers = Object.assign({}, D.pers, nw); sb.rpc("aluno_situacao").then(r => { if (r && r.data) { D.asit = r.data; keep() } }, () => { }); if (typeof applyEstilo === "function") try { applyEstilo() } catch (_) { } }
       else return; return rtiOk();
     }
     if (S.role === "aluno" && t === "alunos") { if (!D.aluno || (nw.id || od.id) !== D.aluno.id) return; if (ev === "DELETE") return rtiFallback("aluno apagado"); D.aluno = Object.assign({}, D.aluno, nw); return rtiOk() }
