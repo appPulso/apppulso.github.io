@@ -974,7 +974,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.19-06";
+const VERSAO = "2026.12.20-01";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -991,7 +991,7 @@ async function loadPro() {
   sb.from("mp_assinaturas").select("*").then(x => { if (!x.error) { D.mpa = x.data || []; if (S.view === "detalhe") keep() } });
   sb.from("pro_assinaturas").select("*").then(x => { if (!x.error) { D.proa = x.data || []; if (S.view === "assin") keep() } });
   sb.from("exercicios_custom").select("*").then(x => { if (!x.error) { D.exc = x.data || []; excAplicar(); if (["biblioteca", "picker", "fichat"].includes(S.view)) keep() } });
-  const r = await Promise.all(["alunos", "periodizacoes", "treinos", "execucoes", "leads", "agenda", "videos", "avaliacoes", "anamneses", "notificacoes", "premios", "resgates", "bonus", "pagamentos", "modelos", "desafios", "parceiros", "mensagens", "atividades", "metas", "humor", "mural", "mural_reacoes", "ranking", "agua", "dietas"].map(t => qJan(t)));
+  const r = await cargaJunta(["alunos", "periodizacoes", "treinos", "execucoes", "leads", "agenda", "videos", "avaliacoes", "anamneses", "notificacoes", "premios", "resgates", "bonus", "pagamentos", "modelos", "desafios", "parceiros", "mensagens", "atividades", "metas", "humor", "mural", "mural_reacoes", "ranking", "agua", "dietas"]);
   r.forEach(x => { if (x.error) fail(x.error) });
   dzPartLoad();
   ["checkins", "habitos", "videos_exec", "produtos", "produto_vendas", "indicacoes"].forEach((t, i) => qTudo(() => sb.from(t).select("*"), t).then(x => { if (!x.error) { D[["ck", "hab", "vex", "prod", "pvend", "ind"][i]] = x.data || []; if (["detalhe", "inicio"].includes(S.view)) keep() } })); stCarga();
@@ -1007,7 +1007,7 @@ async function loadAluno() {
   if (!D.aluno) return;
   D.pers = (await sb.from("personals").select("*").eq("id", D.aluno.personal_id).maybeSingle()).data;
   sb.from("periodizacoes").select("*").then(x => { if (!x.error) { D.per = x.data || []; D.treinos.sort((a, b) => perOrd(a) - perOrd(b) || a.ordem - b.ordem); if (S.view === "aluno") keep() } });
-  const r = await Promise.all(["treinos", "execucoes", "agenda", "videos", "avaliacoes", "anamneses", "notificacoes", "premios", "resgates", "bonus", "pagamentos", "modelos", "desafios", "parceiros", "mensagens", "atividades", "metas", "humor", "mural", "mural_reacoes", "ranking", "agua", "dietas"].map(t => qJan(t)));
+  const r = await cargaJunta(["treinos", "execucoes", "agenda", "videos", "avaliacoes", "anamneses", "notificacoes", "premios", "resgates", "bonus", "pagamentos", "modelos", "desafios", "parceiros", "mensagens", "atividades", "metas", "humor", "mural", "mural_reacoes", "ranking", "agua", "dietas"]);
   sb.from("mp_assinaturas").select("*").then(x => { if (!x.error) D.mpa = x.data || [] });
   qTudo(() => sb.from("extras").select("*"), "extras").then(x => { if (!x.error) { D.extras = x.data || []; if (["ativ", "prancha"].includes(S.view)) keep() } }); { cargaNova(); duLoad(); setTimeout(() => { tuLoad(); fzLoad() }, 300) } // etapa 5: sem consulta repetida no login
   dzPartLoad();
@@ -1063,6 +1063,24 @@ async function qTudo(mk, nome) {
   return fim(all);
 }
 function qJan(t) { return qTudo(() => qBase(t), t) }
+// 2026.12.20-01: a carga completa pede todas as tabelas numa requisição só (função carga_dados, que roda com as mesmas
+// regras de permissão do usuário). Se a função não existir, der erro ou vier incompleta, cai nas consultas separadas de antes.
+// Mesmas janelas de 120 dias e mesma ordem final da qTudo. Rollback: localStorage.setItem("tk_carga1_off", "1").
+const CARGA1 = { ok: 0, fb: 0, off: false, ult: "" };
+async function cargaJunta(T) {
+  if (LS.g("tk_carga1_off") !== "1" && !CARGA1.off) {
+    try {
+      const d = new Date(Date.now() - 120 * 864e5), r = await sb.rpc("carga_dados", { p_tabs: T, p_desde: d.toISOString(), p_desde_d: ymdL(d) });
+      if (!r.error && r.data && typeof r.data === "object" && T.every(t => Array.isArray(r.data[t]))) {
+        CARGA1.ok++; QT.pags++;
+        return T.map(t => { const L = r.data[t].slice(); if (L.length && L[0].criado_em !== undefined) L.sort((a, b) => String(a.criado_em || "").localeCompare(String(b.criado_em || "")) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0)); PAG_INFO[t] = L.length; return { data: L, error: null } });
+      }
+      CARGA1.fb++; CARGA1.ult = r.error ? String(r.error.code || r.error.message || "").slice(0, 80) : "resposta incompleta";
+      if (r.error && (r.error.code === "PGRST202" || /could not find the function|does not exist/i.test(r.error.message || ""))) CARGA1.off = true;
+    } catch (e) { CARGA1.fb++; CARGA1.ult = String((e && e.message) || e).slice(0, 80) }
+  }
+  return await Promise.all(T.map(t => qJan(t)));
+}
 // 2026.12.12-29 · agrupamentos em memória reaproveitados (mesma regra do índice por aluno: troca do array,
 // tamanho diferente ou objeto trocado em alguma posição → refaz). Cada grupo guarda as linhas na ordem original.
 const GRP = new Map();
@@ -1252,6 +1270,24 @@ async function storyFoto(c, src, estilo, oy) {
   }
   if (ig) { x.textAlign = "center"; x.fillStyle = "rgba(255,255,255,.85)"; x.font = F(34, 600); x.shadowColor = "rgba(0,0,0,.5)"; x.shadowBlur = 12; x.fillText(`treinando com ${ig}`, W / 2, H - 120); x.shadowBlur = 0 }
   return await new Promise(r => cv.toBlob(r, "image/jpeg", .9));
+}
+// 2026.12.19-07: card do Relatório do mês para os stories (1080x1920, cor do app)
+async function relStoryImg(r) {
+  const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const x = cv.getContext("2d"), ac = getComputedStyle(document.documentElement).getPropertyValue("--ac").trim() || "#3a87fe";
+  x.fillStyle = "#0D0D0F"; x.fillRect(0, 0, W, H); const rg = x.createRadialGradient(W * .2, 0, 40, W * .2, 0, H * .75); rg.addColorStop(0, ac); rg.addColorStop(1, "rgba(13,13,15,0)"); x.globalAlpha = .55; x.fillStyle = rg; x.fillRect(0, 0, W, H); x.globalAlpha = 1;
+  const F = (s, w) => `${w || 700} ${s}px Inter, system-ui, -apple-system, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`, cx = W / 2, cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  x.textAlign = "center"; x.fillStyle = "#fff"; x.font = F(42, 800); x.fillText(String(marcaNome()).toUpperCase().slice(0, 28), cx, 150);
+  x.fillStyle = "#C8C8CC"; x.font = F(48, 500); x.fillText(`Meu mês · ${cap(r.mes)}`, cx, 260);
+  x.fillStyle = "#fff"; x.font = F(84, 800); x.fillText(String(r.nome).split(" ")[0].slice(0, 18), cx, 360);
+  x.font = F(330, 900); x.fillStyle = ac; x.fillText(String(r.ex), cx, 690); x.fillStyle = "#fff"; x.font = F(58, 700); x.fillText(r.ex === 1 ? "treino no mês" : "treinos no mês", cx, 780);
+  const card = (X, Y, w, h) => { x.fillStyle = "rgba(255,255,255,.07)"; x.beginPath(); x.roundRect ? x.roundRect(X, Y, w, h, 40) : x.rect(X, Y, w, h); x.fill() };
+  const st = [[String(r.dt), "dias treinados"], [r.pp == null ? "—" : r.pp + "%", "presença"], [String(r.min), "min de atividade"], [String(r.pts), "pontos · " + r.nivel]];
+  st.forEach(([v, l], i) => { const X = 90 + (i % 2) * 460, Y = 860 + Math.floor(i / 2) * 250; card(X, Y, 440, 220); x.fillStyle = "#fff"; x.font = F(92, 800); x.fillText(v, X + 220, Y + 120); x.fillStyle = "#A1A1AA"; x.font = F(36, 500); x.fillText(l.slice(0, 22), X + 220, Y + 178) });
+  let y = 1390;
+  if (r.p0 != null) { card(90, y, 900, 130); x.fillStyle = "#fff"; x.font = F(50, 700); const dp = r.p1 != null ? +(r.p1 - r.p0).toFixed(1) : null; x.fillText(r.p1 != null ? `⚖️ ${String(r.p0).replace(".", ",")} → ${String(r.p1).replace(".", ",")} kg (${dp > 0 ? "+" : ""}${String(dp).replace(".", ",")})` : `⚖️ ${String(r.p0).replace(".", ",")} kg`, cx, y + 82); y += 160 }
+  if (r.rec && r.rec.length) { x.fillStyle = "#fff"; x.font = F(46, 800); x.fillText("🏆 Recordes", cx, y + 50); x.font = F(40, 600); x.fillStyle = "#D4D4D8"; r.rec.slice(0, 2).forEach((q, i) => x.fillText(`${String(q.n).slice(0, 28)} · ${String(q.v).replace(".", ",")} kg`, cx, y + 110 + i * 56)); y += 110 + 56 * Math.min(2, r.rec.length) }
+  x.fillStyle = "#A1A1AA"; x.font = F(40, 700); const P0 = S.role === "aluno" ? D.pers : D.me, ig = P0 && P0.instagram ? "@" + String(P0.instagram).replace(/^@/, "") : "Pulso"; x.fillText(ig, cx, H - 90);
+  return await new Promise(res => cv.toBlob(b => res(b), "image/png"));
 }
 async function storyShare(b, nome) { const f = new File([b], nome, { type: b.type }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }).catch(() => { }) } else { const u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(u); a.remove() }, 1500) } }
 function vStoryEd() {
@@ -3149,6 +3185,8 @@ function vRelat() {
   if (avM.length) { const x = avM[0], z = avM[avM.length - 1]; h += `<div class="card" style="margin-top:10px"><b>⚖️ Peso no mês</b><p class="sub" style="margin:6px 0 0">${x.peso} kg${avM.length > 1 ? " → " + z.peso + " kg (" + (z.peso - x.peso > 0 ? "+" : "") + String(+(z.peso - x.peso).toFixed(1)).replace(".", ",") + " kg)" : ""}</p></div>` } else if (av.length) h += `<div class="card" style="margin-top:10px"><b>⚖️ Último peso</b><p class="sub" style="margin:6px 0 0">${av[av.length - 1].peso} kg em ${br(av[av.length - 1].data)}</p></div>`;
   if (rec.length) h += `<div class="card"><b>🏆 Principais recordes</b>${rec.map(r => `<div class="kv"><span style="color:var(--ink)">${esc(r.n)}</span><b>${r.v} kg</b></div>`).join("")}</div>`;
   const link = pro && a.whatsapp ? `https://wa.me/${waNum(a.whatsapp)}?text=${encodeURIComponent(txt)}` : `https://wa.me/?text=${encodeURIComponent(txt)}`;
+  S.relD = { mes, nome: a.nome, ex: ex.length, dt, pp, min, me, pts: P.total, nivel: P.nivel, p0: avM.length ? avM[0].peso : null, p1: avM.length > 1 ? avM[avM.length - 1].peso : null, rec, veredito }; // 2026.12.19-07: dados do card dos stories
+  h += `<button class="btn alt no-print" data-a="relstory">📸 Card para os stories</button>`;
   return h + `<a class="btn wa" target="_blank" rel="noopener" href="${link}">${pro ? "Enviar para " + esc(f1) + " no WhatsApp" : "Compartilhar no WhatsApp"}</a>`;
 }
 
@@ -5521,6 +5559,7 @@ function prApSheet() {
   h += `${S.pe && S.pe.id === m.id && peMod() ? `<p class="sub" style="margin:10px 2px 0;font-size:12.5px">✏️ Vai com os seus ajustes${F.length > 1 && o.modo !== "junt" ? " na primeira fase" : ""}.</p>` : ""}<button class="btn" data-a="prapl">${o.modo === "junt" ? "Juntar na rotina atual" : F.length > 1 ? `Aplicar programa em ${nm}` : `Aplicar em ${nm}`}</button></div></div>`;
   return h;
 }
+AX.relstory = async () => { const r = S.relD; if (!r) return; toast("Gerando imagem…"); try { const b = await relStoryImg(r); await storyShare(b, `relatorio-${String(r.mes).replace(/\s+/g, "-")}.png`) } catch (e) { toast("Não consegui gerar a imagem") } };
 AX.presgo = d => { const t = D.treinos.find(x => x.id === d.id), a = alunoById(S.sel); if (!t || !a) return; if (presGet()) return AX.prescont(); S.pv = { v: S.view, ft: S.ft }; S.wt = t; return AX.presini() };
 AX.prescont = () => { const r = presGet(); if (!r) return toast("Esse treino já foi encerrado."); S.pres = { al: r.al, v: r.v || "detalhe", ag: r.ag }; S.sel = r.al; S.pv = null; S.runT = "aluno"; S.w = r.w; S.wt = D.treinos.find(x => x.id === r.wt.id) || r.wt; S.wini = r.ini; S.wag = r.ag; S.wview = false; S.wo = null; S.fr = 0; S.ftx = ""; S.fd = null; S.fdr = null; S.fdx = null; S.histc = null; S.wAdj = null; S.wOrig = null; S.wRet = null; telaAcesa(true); window.scrollTo(0, 0); return go("treino") };
 AX.presok = () => { const p = S.celeb && S.celeb.pres; S.celeb = null; if (p) S.sel = p.al; return go(p && p.v || "detalhe") };
@@ -7839,7 +7878,7 @@ function warmImgs() {
 }
 function startRun(t) {
   const ex = t.exercicios || []; if (!ex.length) return toast("Este treino ainda não tem exercícios.");
-  S.w = ex.map(e => ({ n: e.n, r: e.r, rir: e.rir, cj: e.cj, alt: e.alt, n0: e.n, tp: e.tp, c: "", o: "", p: { c: e.c, i: e.i, m: e.m, k: e.k, o: e.o }, d: Array(Math.max(1, parseInt(e.s) || 1)).fill(false) })); S.wOrig = null; S.wAdj = null; S.adjF = null; S.adjR = null; S.wt = t; if (S.runT === "aluno" && D.aluno) { const ra = retAtiva(D.aluno.id); if (ra) { const w = ra.w; if (w.comp === false) S.w = S.w.filter(e => adjMeta(e).pr !== "C" || S.w.length <= 3); if (w.s) S.w.forEach(e => { if (e.d.length > 2) e.d = e.d.slice(0, e.d.length + w.s) }); if (w.t) { const R0 = adjCalc({ sit: ["tempo"], tempo: w.t }); S.w = R0.W.filter(e => !e.fora); S.wOrig = R0.W0 } S.wRet = w } else S.wRet = null } S.wo = null; S.fr = 0; S.ftx = ""; S.fd = null; S.fdr = null; S.fdx = null; S.histc = null; S.wini = null; S.wag = null; S.wview = S.runT === "aluno"; go("treino"); runSave();
+  S.w = ex.map(e => ({ n: e.n, r: e.r, rir: e.rir, cj: e.cj, alt: e.alt, n0: e.n, tp: e.tp, c: "", o: "", p: { c: e.c, i: e.i, m: e.m, k: e.k, o: e.o }, d: Array(Math.max(1, parseInt(e.s) || 1)).fill(false) })); S.wOrig = null; S.wAdj = null; S.adjF = null; S.adjR = null; S.wt = t; if (S.runT === "aluno" && alR()) { const ra = retAtiva(alR().id); if (ra) { const w = ra.w; if (w.comp === false) S.w = S.w.filter(e => adjMeta(e).pr !== "C" || S.w.length <= 3); if (w.s) S.w.forEach(e => { if (e.d.length > 2) e.d = e.d.slice(0, e.d.length + w.s) }); if (w.t) { const R0 = adjCalc({ sit: ["tempo"], tempo: w.t }); S.w = R0.W.filter(e => !e.fora); S.wOrig = R0.W0 } S.wRet = w } else S.wRet = null } S.wo = null; S.fr = 0; S.ftx = ""; S.fd = null; S.fdr = null; S.fdx = null; S.histc = null; S.wini = null; S.wag = null; S.wview = S.runT === "aluno"; go("treino"); runSave();
 }
 // ---------- tela de instalar (antes do login) ----------
 const celular = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent) || isIOS();
@@ -7892,8 +7931,8 @@ function vConvidar() {
   return h + `<button class="lnk" data-a="go" data-v="link" style="display:block;margin:8px auto 0;text-align:center">Prefere aprovar cada cadastro antes? Use o link com aprovação</button>`;
 }
 // ---------- treino inteligente ----------
-const tmodoOn = () => S.runT === "aluno" && !S.pv && !!D.aluno && LS.g("tk_tmodo") === "i";
-function tmSeg() { if (S.runT !== "aluno" || S.pv || !D.aluno) return ""; const on = LS.g("tk_tmodo") === "i"; return `<div class="seg tmseg" role="tablist"><button role="tab" data-a="tmodo" data-v="c" class="${on ? "" : "on"}" aria-selected="${!on}">Clássico</button><button role="tab" data-a="tmodo" data-v="i" class="${on ? "on" : ""}" aria-selected="${on}">✨ Inteligente</button></div>` }
+const tmodoOn = () => S.runT === "aluno" && !S.pv && !!alR() && LS.g("tk_tmodo") === "i";
+function tmSeg() { if (S.runT !== "aluno" || S.pv || !alR()) return ""; const on = LS.g("tk_tmodo") === "i"; return `<div class="seg tmseg" role="tablist"><button role="tab" data-a="tmodo" data-v="c" class="${on ? "" : "on"}" aria-selected="${!on}">Clássico</button><button role="tab" data-a="tmodo" data-v="i" class="${on ? "on" : ""}" aria-selected="${on}">✨ Inteligente</button></div>` }
 function sugInt(aid, e) {
   if (S.wt && S.wt.sug_carga === false) return null; if (typeof grupoDe === "function" && grupoDe(e.n) === "Mobilidade e alongamento") return null;
   const n = e.n, H = exDe(aid).sort((a, b) => (b.criado_em || b.data).localeCompare(a.criado_em || a.data)).map(x => { const c = (x.cargas || []).find(c => c.n === n); return c ? Object.assign({ d: x.data }, c) : null }).filter(c => c && (c.c || c.r));
@@ -7927,7 +7966,7 @@ function txTools(e, i, ult) {
 function vTreinoInt() {
   const N = S.w.length; if (!N) return "";
   let i = S.wi; if (i == null || i < 0 || i >= N) { const k = S.w.findIndex(e => !e.d.every(Boolean)); i = S.wi = k < 0 ? 0 : k }
-  const e = S.w[i], p = e.p || {}, vu = vurl(e.n), yt = vu ? ytId(vu) : null, g = gifId(e.n), fim = e.d.length > 0 && e.d.every(Boolean), cji = cjInfo(S.w, i), sg = sugInt(D.aluno.id, e), feitos = S.w.filter(x => x.d.length && x.d.every(Boolean)).length;
+  const e = S.w[i], p = e.p || {}, vu = vurl(e.n), yt = vu ? ytId(vu) : null, g = gifId(e.n), fim = e.d.length > 0 && e.d.every(Boolean), cji = cjInfo(S.w, i), sg = sugInt(alR().id, e), feitos = S.w.filter(x => x.d.length && x.d.every(Boolean)).length;
   let h = `<div class="tx2h"><b>Exercício ${i + 1} de ${N}</b><small>${feitos} de ${N} feito${feitos === 1 ? "" : "s"}</small></div><div class="tiprog tx2p" aria-label="${feitos} de ${N} exercícios feitos">${S.w.map((x, k) => `<button data-a="wir" data-i="${k}" class="${x.d.length && x.d.every(Boolean) ? "d" : ""}${k === i ? " a" : ""}" aria-label="Exercício ${k + 1}: ${esc(x.n)}"></button>`).join("")}</div>`;
   const demo = vu && !yt ? `<video class="tiv vproprio" src="${esc(vu)}" playsinline autoplay muted loop preload="metadata" disableremoteplayback controlslist="nodownload noremoteplayback"></video>` : yt ? `<button class="tiv tiyt" data-a="video" data-n="${esc(e.n)}" aria-label="Ver vídeo de ${esc(e.n)}"><img src="https://img.youtube.com/vi/${yt}/hqdefault.jpg" alt="" loading="lazy"><span>▶</span></button>` : g ? `<div class="tig">${gifHtml(e.n)}</div>` : `<a class="tiv tis" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent("como fazer " + e.n + " execução correta")}"><span>▶</span><small>Ver no YouTube</small></a>`;
   h += `<div class="card tic${fim ? " tdone" : ""}">${cji ? `<div class="cjtag cjt2" style="margin:0 0 10px">🔗 ${cjNome(cji.n).toUpperCase()}: ${cji.pos + 1}º de ${cji.n}, sem descanso entre eles</div>` : ""}<div class="tx2top">${demo}`;
@@ -7957,7 +7996,7 @@ function evoSemana() {
 }
 AX.evovisto = () => { let v = []; try { v = JSON.parse(LS.g("tk_evovis") || "[]") } catch (_) { } v = [...new Set(v.concat(S.evoK || []))].slice(-300); LS.s("tk_evovis", JSON.stringify(v)); toast("✓ Evoluções vistas. Novas aparecem aqui."); return keep() };
 
-function histcSheet() { let h = ""; if (S.histc) { const L = histCarga(D.aluno.id, S.histc).slice(0, 8), v = L.map(x => parseFloat(String(x.c).replace(",", ".")) || 0).reverse(), lb = L.map(x => br(x.d).slice(0, 5)).reverse();
+function histcSheet() { let h = ""; if (S.histc) { const L = histCarga(alR().id, S.histc).slice(0, 8), v = L.map(x => parseFloat(String(x.c).replace(",", ".")) || 0).reverse(), lb = L.map(x => br(x.d).slice(0, 5)).reverse();
     h += `<div class="sheetbg" data-a="histcx"><div class="sheet" data-a="noop" role="dialog" aria-modal="true" aria-label="Histórico de carga"><div class="exh" style="margin-bottom:6px"><b style="font-size:18px">${esc(S.histc)}</b><button class="x" data-a="histcx" aria-label="Fechar">×</button></div><p class="sub" style="margin:0 0 8px">Suas cargas nos últimos treinos</p>${!L.length ? `<div class="card" style="margin:8px 0 0;text-align:center"><p style="margin:4px 0;font-size:28px">📈</p><b>Nenhum registro ainda</b><p class="sub" style="margin:6px 0 0">Anote a carga das séries hoje. A partir do próximo treino, sua evolução aparece aqui.</p></div>` : `${v.filter(x => x > 0).length > 1 ? barras(v, lb, "var(--ac)", x => x ? x + "" : "") : ""}<div class="card list" style="margin:8px 0 0;padding:0 14px">${L.map(x => { const sr = (x.cs || []).map((c, k) => c ? esc(String(c)) + ((x.rs || [])[k] ? "×" + esc(String(x.rs[k])) : "") : null).filter(Boolean); return `<div class="kv"><span>${br(x.d)}</span><b style="text-align:right">${sr.length ? sr.join(" · ") + " kg" : (x.c ? esc(x.c) + " kg" : "—") + (x.s ? ` · ${x.s} séries` : "") + (x.r ? ` · ${esc(String(x.r))} reps` : "")}</b></div>` }).join("")}</div>`}</div></div>` } return h }
 function uuid4() { try { if (crypto.randomUUID) return crypto.randomUUID() } catch (_) { } const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const h = [...b].map(x => x.toString(16).padStart(2, "0")).join(""); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}` }
 function runId() { const k = [(S.wt && S.wt.id) || "", hoje(), S.wini || ""].join("|"); let r = null; try { r = JSON.parse(LS.g("tk_run_id") || "null") } catch (_) { } if (!r || r.k !== k) { r = { k, id: uuid4() }; LS.s("tk_run_id", JSON.stringify(r)) } return r.id }
@@ -7975,7 +8014,7 @@ function vTreino() {
   const exOk = S.w.filter(e => e.d.length && e.d.every(Boolean)).length, N = S.w.length;
   if (!S.wo) { const k = S.w.findIndex(e => !e.d.every(Boolean)); S.wo = { [k < 0 ? 0 : k]: 1 } }
   try { h += dsgTreino() + turnoBar() } catch (e) { console.error(e) }
-  if (S.runT === "aluno" && !S.pv) { const ra = D.aluno && retAtiva(D.aluno.id); if (ra) h += `<div class="retbar">🔄 <b>Semana ${ra.k + 1} de ${ra.r.plano.length} da retomada</b>: ${esc(retSemTxt(ra.w))}</div>`; h += S.wAdj ? `<div class="adjbar">⚙️ Treino ajustado: ${esc(S.wAdj.rot)} <button class="lnk" data-a="adjorig">voltar ao original</button></div>` : `<button class="adjbtn" data-a="adjopen">⚙️ Imprevisto? Ajustar o treino de hoje</button>` }
+  if (S.runT === "aluno" && !S.pv) { const ra = alR() && retAtiva(alR().id); if (ra) h += `<div class="retbar">🔄 <b>Semana ${ra.k + 1} de ${ra.r.plano.length} da retomada</b>: ${esc(retSemTxt(ra.w))}</div>`; h += S.wAdj ? `<div class="adjbar">⚙️ Treino ajustado: ${esc(S.wAdj.rot)} <button class="lnk" data-a="adjorig">voltar ao original</button></div>` : `<button class="adjbtn" data-a="adjopen">⚙️ Imprevisto? Ajustar o treino de hoje</button>` }
   if (tmodoOn()) return h + vTreinoInt() + histcSheet() + adjSheet();
   h += `<div class="card wprog"><div class="exh"><b>${exOk} de ${N} exercícios feitos</b><small class="sub">${ok}/${tot} séries</small></div><div class="bar"><i style="width:${N ? Math.round(exOk / N * 100) : 0}%"></i></div><p class="sub" style="margin:8px 0 0;font-size:12.5px">☑️ Marque o quadrado quando terminar o exercício. Toque nos números das séries para iniciar o descanso.</p></div>`;
   const tds = S.w.every((e, i) => S.wo[i]);
@@ -8642,7 +8681,7 @@ async function A(act, t) { if (S.wag) pingTreino();
     case "wir": S.wi = +d.i; render(); return;
     case "sfb": { const e = S.w[+d.i]; if (!e) return; e.fb = e.fb || []; e.fb[+d.j] = e.fb[+d.j] === d.v ? null : d.v; runSave(); return keep() }
     case "sdor": { const e = S.w[+d.i]; if (!e) return; e.dor = !e.dor; if (!e.dor) e.dl = ""; else toast("Anotado. Seu personal vai ser avisado ao concluir o treino."); runSave(); return keep() }
-    case "tiusar": { const e = S.w[+d.i], sg = e && sugInt(D.aluno.id, e); if (!sg) return; if (sg.c) e.c = sg.c; if (sg.r) e.rf = sg.r; runSave(); return keep() }
+    case "tiusar": { const e = S.w[+d.i], sg = e && alR() && sugInt(alR().id, e); if (!sg) return; if (sg.c) e.c = sg.c; if (sg.r) e.rf = sg.r; runSave(); return keep() }
     case "instpular": LS.s("tk_instok", String(Date.now())); return bootLogin();
     case "cvre": S.cvInfo = undefined; return keep();
     case "cvsair": S.cvCod = null; S.cvInfo = undefined; S.role = "aluno"; S.auth = "wa"; return go("auth");
