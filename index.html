@@ -986,7 +986,7 @@ html.leve.lqg nav#nv{backdrop-filter:blur(8px) saturate(150%)!important;-webkit-
 .stc .stbar{padding-bottom:6px;margin-bottom:8px}.stc .stcta{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;font-weight:700}.stc .stcta small{color:var(--mute);font-weight:500;font-size:12px}.plin{display:flex;gap:8px;align-items:flex-start;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1);font-size:12.5px;color:var(--mute);text-align:left}.plin>span:last-child{flex:1}.plin b{color:var(--ink,var(--tx))}.plin .pbar{display:block;margin-top:6px}.plc{padding:4px 14px 12px}.plc .plin{border-top:0;margin-top:6px}.mpt{display:block;width:100%;text-align:center;margin-top:10px;font-size:13.5px;color:var(--mute)!important}.mpt b{color:var(--ac)}.agl{padding:2px 14px}.agl .lpr{border-top:1px solid var(--line)}.agl .lpr:first-child{border-top:0}.lpers{display:flex;align-items:center;gap:10px;margin:14px 4px 6px}.lpers>span{flex:1;min-width:0}.lpers b{display:block;font-size:13.5px}.lpers small{color:var(--mute);font-size:12px}
 
 /* 2026.12.21-16 cabeçalho do aluno */
-.lhd.h3{align-items:center;gap:14px}.lhd.h3 .stb{flex:none;margin:0}.lhd.h3 .stbr .av,.lhd.h3 .stbr img{width:62px!important;height:62px!important;font-size:22px!important}.lhd.h3>span{flex:1;min-width:0}.lhd.h3>span small{display:block;margin-top:2px}.h3ic{display:flex;flex-direction:column;align-items:center;gap:6px}.h3ic .aib{margin:0}.stc.h3 .stbar{padding-top:4px}
+.lhd.h3{align-items:center;gap:14px}.lhd.h3 .stb{flex:none;margin:0}.lhd.h3 .stbr{width:70px;height:70px}.lhd.h3 .stbr>.av{width:64px!important;height:64px!important;min-width:0;font-size:22px!important;overflow:hidden}.lhd.h3 .stbr>.av img{width:100%!important;height:100%!important;object-fit:cover}.lhd.h3>span{flex:1;min-width:0}.lhd.h3>span small{display:block;margin-top:2px}.h3ic{display:flex;flex-direction:column;align-items:center;gap:6px}.h3ic .aib{margin:0}.stc.h3 .stbar{padding-top:4px}
 @media print{#fabs,.awa,.sheetx,.sheetbgx,#avhow,.tbar,[data-a="evocard"]{display:none!important}}
 </style></head>
 <body>
@@ -1031,7 +1031,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.21-16";
+const VERSAO = "2026.12.21-17";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
