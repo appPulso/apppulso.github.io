@@ -981,6 +981,9 @@ html.leve.lqg nav#nv{backdrop-filter:blur(8px) saturate(150%)!important;-webkit-
 
 /* 2026.12.21-14 montar treino em abas */
 .ftth{display:flex;align-items:center;gap:8px}.ftth .ib{width:40px;height:40px;font-size:17px;flex:none}.fttabs{margin-bottom:12px}.fbar2{position:fixed;left:12px;right:12px;bottom:calc(104px + env(safe-area-inset-bottom));z-index:25;margin:0!important;padding:7px;border-radius:999px;background:rgba(16,18,24,.94);box-shadow:0 10px 30px rgba(0,0,0,.45);border:1px solid var(--line);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);max-width:560px;margin:0 auto!important}.fbar2 .btn{border-radius:999px!important;padding:11px 0!important;margin:0!important;min-height:0!important;height:auto!important;font-size:14.5px!important}html[data-t="light"] .fbar2{background:rgba(255,255,255,.95)}#ftbar[hidden]{display:none!important}html.vft #fabs,html.vft .awa,html.vft .aifab,html.vft .msgfab{display:none!important}
+
+/* 2026.12.21-15 início do aluno */
+.stc .stbar{padding-bottom:6px;margin-bottom:8px}.stc .stcta{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;font-weight:700}.stc .stcta small{color:var(--mute);font-weight:500;font-size:12px}.plin{display:flex;gap:8px;align-items:flex-start;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1);font-size:12.5px;color:var(--mute);text-align:left}.plin>span:last-child{flex:1}.plin b{color:var(--ink,var(--tx))}.plin .pbar{display:block;margin-top:6px}.plc{padding:4px 14px 12px}.plc .plin{border-top:0;margin-top:6px}.mpt{display:block;width:100%;text-align:center;margin-top:10px;font-size:13.5px;color:var(--mute)!important}.mpt b{color:var(--ac)}.agl{padding:2px 14px}.agl .lpr{border-top:1px solid var(--line)}.agl .lpr:first-child{border-top:0}.lpers{display:flex;align-items:center;gap:10px;margin:14px 4px 6px}.lpers>span{flex:1;min-width:0}.lpers b{display:block;font-size:13.5px}.lpers small{color:var(--mute);font-size:12px}
 @media print{#fabs,.awa,.sheetx,.sheetbgx,#avhow,.tbar,[data-a="evocard"]{display:none!important}}
 </style></head>
 <body>
@@ -1025,7 +1028,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.21-14";
+const VERSAO = "2026.12.21-15";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -1509,6 +1512,7 @@ function marcaApp() {
 }
 // ---------- novidades do app (escritas a cada atualização) ----------
 const NOVIDADES = [
+  { id: 134, d: "2026-12-21", p: "aluno", t: "🏠 Início mais limpo", x: "O treino de hoje vem primeiro, com a sua fase dentro dele. Desafios, Meu dia e os itens liberados ficam juntos numa lista, e os stories aparecem logo abaixo da saudação." },
   { id: 133, d: "2026-12-21", p: "pro", t: "🧩 Montar treino em abas", x: "A tela de montar treino agora tem abas: Exercícios, Resumo e Ajustes. Os botões Preset e Adicionar exercício ficam sempre à mão, e o grupo muscular é reconhecido mesmo quando o nome do exercício está com maiúsculas." },
   { id: 132, d: "2026-12-21", p: "aluno", t: "🏋️ Treino mais limpo", x: "A tela do treino mostra quantos exercícios, séries e minutos tem, com menos texto. A sugestão de carga ficou num lugar só, e o exercício fechado já mostra a última carga." },
   { id: 131, d: "2026-12-21", p: "pro", t: "🎨 Personalizar organizado", x: "Personalizar app agora tem abas (Visual, Seu Início, App do aluno) e cada parte abre e fecha, mostrando a escolha atual." },
@@ -3127,7 +3131,7 @@ const desProg = (d, aid) => { let n = 0; for (const e of (idxExec().ex.get(aid) 
 function vDesafios() {
   const pro = S.role !== "aluno";
   let h = `<button class="back" data-a="go" data-v="${pro ? "inicio" : "aluno"}">‹ Voltar</button><h1>Desafios</h1><p class="sub">${pro ? "Crie metas de treino com pontos de bônus para os alunos." : "Cumpra a meta e ganhe pontos de bônus."}</p>`;
-  if (pro) { h += `<button class="btn" data-a="dznovo">🏆 Novo desafio em grupo</button>` + jogosPro(); duLoad() } else { let sw = ""; try { sw = (duHome() || "") + (fzHome() || "") } catch (e) { } if (sw.trim()) h += `<h2>Desafios da semana</h2>` + sw; if (jogosCfg(D.pers).duelo) h += `<button class="btn alt" data-a="go" data-v="duelo">⚔️ Desafiar um colega (duelo 1x1)</button>`; h += `<h2>Desafios da turma</h2>` }
+  if (pro) { h += `<button class="btn" data-a="dznovo">🏆 Novo desafio em grupo</button>` + jogosPro(); duLoad() } else { let sw = ""; try { sw = (duHome() || "") + (fzHome() || "") } catch (e) { } if (sw.trim()) h += `<h2>Desafios da semana</h2>` + sw; if (jogosCfg(D.pers).duelo && !sw.includes("xdul")) h += `<button class="btn alt" data-a="go" data-v="duelo">⚔️ Desafiar um colega (duelo 1x1)</button>`; h += `<h2>Desafios da turma</h2>` }
   const V2 = D.desaf.filter(dzV2).filter(d => pro || dzPart(d.id, (D.aluno || {}).id) || (dzAtivo(d) && ["aberto", "equipes"].includes(d.modo))).sort((a, b) => (a.encerrado - b.encerrado) || b.fim.localeCompare(a.fim));
   V2.forEach(d => { const n = dzParts(d.id).length, M = dzMoeda(d), eu = !pro && dzPart(d.id, (D.aluno || {}).id); h += `<button class="card dzli" data-a="dzopen" data-id="${d.id}"><div class="exh"><b>🏆 ${esc(d.nome)}</b><span class="tag ${d.encerrado ? "" : d.fim < hoje() ? "wn" : "ok"}">${d.encerrado ? "Encerrado" : d.fim < hoje() ? "Terminou" : dzDias(d)}</span></div><small>${n} participante${n === 1 ? "" : "s"} · meta: ${dzMetaTx(d)} · ${M.ic} ${esc(M.nome)}${!pro ? (eu ? " · você participa" : " · toque para participar") : ""}</small></button>` });
   const LEG = D.desaf.filter(d => !dzV2(d));
@@ -3254,9 +3258,9 @@ function vCalc() {
 // ---------- atividades livres ----------
 const ATIV = ["Caminhada", "Corrida", "Esteira", "Bicicleta", "Escada", "Elíptico", "HIIT", "Natação", "Aula coletiva", "Futebol", "Outra"];
 function vAtiv() {
-  let h = `<button class="back" data-a="go" data-v="aluno">‹ Voltar</button><h1>Aeróbico e atividades</h1><p class="sub">Fez cardio, aula ou esporte? Registre e ganhe 10 pontos.</p>${D.aluno ? aeroCard(D.aluno) : ""}<div class="card"><label for="at">Atividade</label><select id="at">${opts(ATIV)}</select><div class="grid2"><div><label for="am">Minutos</label><input id="am" inputmode="numeric" value="30"></div><div><label for="ad2">Data</label><input id="ad2" type="date" value="${hoje()}"></div></div><label>Intensidade</label><div class="ck5" style="margin-bottom:10px">${INTS.map(([k, n]) => `<button data-a="ativint" data-v="${k}" aria-pressed="${(S.aint || "moderada") === k}">${n}</button>`).join("")}</div><label for="afc">FC média (opcional)</label><input id="afc" inputmode="numeric" placeholder="ex.: 140"><button class="btn" data-a="addativ">Registrar atividade</button></div>`;
-  const L = D.ativ.slice().sort((a, b) => b.data.localeCompare(a.data)).slice(0, 10);
-  if (L.length) h += `<h2>Registradas</h2><div class="card">${L.map(x => `<div class="kv"><span style="color:var(--ink)">${esc(x.tipo)}<br><small style="color:var(--mute)">${br(x.data)}</small></span><b>${x.minutos} min${x.intensidade ? `<br><small style="color:var(--mute);font-weight:500">${esc(x.intensidade)}${x.fc ? " · " + x.fc + " bpm" : ""}</small>` : ""}</b></div>`).join("")}</div>`;
+  let h = `<button class="back" data-a="go" data-v="aluno">‹ Voltar</button><h1>Aeróbico e atividades</h1><p class="sub">Fez cardio, aula ou esporte? Registre e ganhe 10 pontos.</p>${D.aluno ? aeroCard(D.aluno) : ""}${LS.g("tk_atv2_off") !== "1" && !S.atOpen ? `<button class="btn" data-a="atopen" style="margin:0 0 12px">＋ Registrar atividade</button>` : ""}<div class="card"${LS.g("tk_atv2_off") !== "1" && !S.atOpen ? " hidden" : ""}><label for="at">Atividade</label><select id="at">${opts(ATIV)}</select><div class="grid2"><div><label for="am">Minutos</label><input id="am" inputmode="numeric" value="30"></div><div><label for="ad2">Data</label><input id="ad2" type="date" value="${hoje()}"></div></div><label>Intensidade</label><div class="ck5" style="margin-bottom:10px">${INTS.map(([k, n]) => `<button data-a="ativint" data-v="${k}" aria-pressed="${(S.aint || "moderada") === k}">${n}</button>`).join("")}</div><label for="afc">FC média (opcional)</label><input id="afc" inputmode="numeric" placeholder="ex.: 140"><button class="btn" data-a="addativ">Registrar atividade</button></div>`;
+  const L = D.ativ.slice().sort((a, b) => b.data.localeCompare(a.data)).slice(0, LS.g("tk_atv2_off") !== "1" && !S.atMais ? 5 : 10);
+  if (L.length) h += `<h2>Registradas</h2><div class="card">${L.map(x => `<div class="kv"><span style="color:var(--ink)">${esc(x.tipo)}<br><small style="color:var(--mute)">${br(x.data)}</small></span><b>${x.minutos} min${x.intensidade ? `<br><small style="color:var(--mute);font-weight:500">${esc(x.intensidade)}${x.fc ? " · " + x.fc + " bpm" : ""}</small>` : ""}</b></div>`).join("")}${LS.g("tk_atv2_off") !== "1" && !S.atMais && D.ativ.length > 5 ? `<button class="lnk" data-a="atmais" style="margin-top:8px">Ver mais</button>` : ""}</div>`;
   return h + extrasCard();
 }
 
@@ -5337,6 +5341,10 @@ function proxCard(a) {
   const A = perAtivas(a).filter(p => p.fim).sort((x, y) => x.fim.localeCompare(y.fim))[0]; if (!A) return ""; const d = dias(A.fim); if (d > 30) return "";
   return `<div class="card nucard"><div class="exh"><b>🔁 Rotina atual</b><span class="sub">${d < 0 ? "venceu em " + br(A.fim).slice(0, 5) : d === 0 ? "vence hoje" : "vence em " + br(A.fim).slice(0, 5)}</span></div><p class="sub" style="margin:4px 0 0">${proxOn() ? "A próxima é montada sozinha 7 dias antes, para você revisar." : "Montagem automática desligada em Automações."}</p></div>`;
 }
+// 2026.12.21-15: a fase programada vira uma linha dentro do cartão do treino de hoje
+function progLinha(a) { const L = (D.per || []).filter(p => p.aluno_id === a.id && p.status === "agendada" && progInfo(p) && progInfo(p).cad && progInfo(p).n > 1).sort((x, y) => String(x.inicio).localeCompare(String(y.inicio))), P = L[0]; if (!P) return ""; const d = dias(P.inicio); if (d <= 7) return "";
+  const at = (D.per || []).find(p => p.aluno_id === a.id && (p.status || "ativa") === "ativa" && progInfo(p) && progInfo(p).g === progInfo(P).g), pct = at && at.inicio && at.fim ? Math.max(0, Math.min(100, Math.round((Date.parse(hoje()) - Date.parse(at.inicio)) / Math.max(1, Date.parse(at.fim) - Date.parse(at.inicio)) * 100))) : 0;
+  return `<div class="plin"><span>🔒</span><span><b>Fase ${progInfo(P).k - 1 > 0 ? progInfo(P).k - 1 : 1} de ${progInfo(P).n}</b> · ${esc(P.nome)} libera em ${d} dia${d === 1 ? "" : "s"}<i class="pbar"><i style="width:${pct}%"></i></i></span></div>` }
 function proxAlunoCard(a) {
   { const pa = progAlunoCard(a); if (pa) return pa }
   const P = (D.per || []).filter(p => p.aluno_id === a.id && p.status === "agendada").sort((x, y) => String(x.inicio).localeCompare(String(y.inicio)))[0], lv = (f, X) => f === "recuperacao" ? "uma semana mais leve para o corpo recuperar" : f ? "a fase de <b>" + fNome(f) + "</b>" : "<b>" + esc((X && X.nome) || "a nova rotina") + "</b>";
@@ -6692,8 +6700,9 @@ function unlSheet(a) {
   const vet = !sv && nv.length > 3, cf = Array.from({ length: 24 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 8) * .12}s;background:${["var(--ac)", "#facc15", "#22c55e", "#38bdf8", "#f472b6"][i % 5]}"></i>`).join("");
   return `<div class="xovl uovl" data-a="unlok"><div class="ucf" aria-hidden="true">${cf}</div><div class="xshx usx" data-a="noop"><div class="ubig">🔓</div><h1>${vet ? `Você já liberou ${nv.length} itens!` : nv.length === 1 ? "Novo desbloqueio!" : `${nv.length} novos desbloqueios!`}</h1><p class="sub">${vet ? "Seus pontos já liberaram estas opções para personalizar o seu app:" : "Seus treinos liberaram:"}</p><div class="unov">${nv.slice(0, 6).map(x => { const cs = x.x[4].cs; return `<div>${x.x[4].c ? `<i class="usw2" style="background:${x.x[4].c}"></i>` : cs ? `<i class="usw2" style="background:linear-gradient(135deg,${cs[0]},${cs[1]})"></i>` : `<i class="usic">✨</i>`}<b>${esc(x.n)}</b></div>` }).join("")}${nv.length > 6 ? `<small>+ ${nv.length - 6} outros</small>` : ""}</div><button class="btn" data-a="unlusar">🎨 Usar agora</button><button class="btn alt" data-a="unlok">Depois</button></div></div>`;
 }
-AX.unlok = () => { unlMarca(D.aluno); return keep() };
-AX.unlusar = () => { unlMarca(D.aluno); return go("cores") };
+AX.unlok = () => { unlMarca(D.aluno); S.unlShow = 0; return keep() };
+AX.unlver = () => { S.unlShow = 1; return keep() };
+AX.unlusar = () => { unlMarca(D.aluno); S.unlShow = 0; return go("cores") };
 function unlHome(a) { if (!a || !unlOn()) return ""; const r = unlResumo(a); if (!r.nx) return ""; return `<button class="mrow unlrow" data-a="go" data-v="trilha"><span>🔓</span><span><b>Próximo desbloqueio: ${esc(r.nx.n)}</b><small>faltam ${r.falta} pts · ${r.ok} de ${r.tot} liberados</small><span class="unlbar sm"><i style="width:${Math.min(100, Math.round(r.P.total / Math.max(1, r.nx.p) * 100))}%"></i></span></span><em>›</em></button>` }
 function unlCeleb(c) {
   const a = D.aluno; if (!a || !unlOn() || !c) return "";
@@ -6818,6 +6827,8 @@ AX.pzsec = d => { S.pzOpen = S.pzCur === d.v ? null : d.v; return keep() };
 AX.worient = () => { S.worient = !S.worient; return keep() };
 function ftBar() { let b = document.getElementById("ftbar"); if (!b) { b = document.createElement("div"); b.id = "ftbar"; b.className = "fbar fbar2"; b.innerHTML = `<button class="btn alt" data-a="fpsopen">📦 Preset</button><button class="btn" data-a="fpk">＋ Adicionar exercício</button>`; document.body.appendChild(b) } b.hidden = !(S.view === "fichat" && (S.ftTab || "ex") === "ex" && !S.fpk && !S.fps) }
 AX.fttab = d => { S.ftTab = d.v; scrollTo(0, 0); return keep() };
+AX.atopen = () => { S.atOpen = 1; return keep() };
+AX.atmais = () => { S.atMais = 1; return keep() };
 AX.onbab = () => { S.onbAb = !S.onbAb; return keep() };
 AX.onbx = () => { try { localStorage.setItem("tk_onb_" + D.aluno.id, "1") } catch (e) { } return keep() };
 // ---------- aluno: aviso no celular quando liberar algo da trilha ----------
@@ -7325,27 +7336,34 @@ function vAlunoL() {
   if (!S.voltaOk && retPend()) return vVolta();
   const hr = new Date().getHours(), p = D.pers || {}, P = pontosDe(a);
   const nl = D.notif.filter(x => !x.lida).length, nm = msgsDe(a.id).filter(x => x.de === "personal" && !x.lida).length;
-  let h = stBar();
-  h += `<div class="lhd">${avatar(p.nome || "P", p.foto_path, "width:44px;height:44px;font-size:18px")}<span><b>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}, ${esc(a.nome.split(" ")[0])}</b><small>${esc(p.nome || "Seu personal")}${p.cref ? " · CREF " + esc(p.cref) : ""}</small></span>${socIcons(p)}${cqIcone(a)}<button class="aib" data-a="avisos" aria-label="Avisos">${aic("bell", 21)}${nl ? `<i></i>` : ""}</button></div>`;
-  h += asitCard(); h += proxAlunoCard(a);
+  const AL2 = LS.g("tk_ali2_off") !== "1", sq0 = diasSeguidos(a.id), pl = AL2 ? progLinha(a) : "";
+  let h = AL2 ? "" : stBar();
+  h += AL2 ? `<div class="lhd">${avatar(a.nome, a.foto_path, "width:44px;height:44px;font-size:18px")}<span><b>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}, ${esc(a.nome.split(" ")[0])}</b><small>${cap(new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" }))}${sq0 ? ` · 🔥 ${sq0} dia${sq0 === 1 ? "" : "s"} seguido${sq0 === 1 ? "" : "s"}` : ""}</small></span>${cqIcone(a)}<button class="aib" data-a="avisos" aria-label="Avisos">${aic("bell", 21)}${nl ? `<i></i>` : ""}</button></div><div class="stc">${stBar().replace(/<div class="stvz">Os stories da turma aparecem aqui<\/div>/, `<button class="stvz stcta" data-a="stnovo">Poste seu treino de hoje 💪<small>e apareça para a turma</small></button>`)}</div>`
+    : `<div class="lhd">${avatar(p.nome || "P", p.foto_path, "width:44px;height:44px;font-size:18px")}<span><b>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}, ${esc(a.nome.split(" ")[0])}</b><small>${esc(p.nome || "Seu personal")}${p.cref ? " · CREF " + esc(p.cref) : ""}</small></span>${socIcons(p)}${cqIcone(a)}<button class="aib" data-a="avisos" aria-label="Avisos">${aic("bell", 21)}${nl ? `<i></i>` : ""}</button></div>`;
+  h += asitCard(); h += pl ? "" : proxAlunoCard(a);
   const run = runGet(), dsg = document.documentElement.dataset.dsg;
   const hjD = new Date().getDay(), tHj = D.treinos.find(t => !t.arquivado && t.dia === hjD), nx = tHj ? { t: tHj } : D.treinos.filter(t => !t.arquivado).map(t => ({ t, l: execDe(t).map(e => e.data).pop() || "" })).sort((x, y) => x.l.localeCompare(y.l) || x.t.ordem - y.t.ordem)[0];
   // 1) treino (com os dias seguidos dentro)
-  const sq = diasSeguidos(a.id), stk = sq ? `<span class="lstk">🔥 ${sq} dia${sq === 1 ? "" : "s"} seguido${sq === 1 ? "" : "s"}</span>` : "";
+  const sq = diasSeguidos(a.id), stk = sq && !AL2 ? `<span class="lstk">🔥 ${sq} dia${sq === 1 ? "" : "s"} seguido${sq === 1 ? "" : "s"}</span>` : "";
   if (!run) h += pendCard(); if (run) { let tot = 0, ok = 0; run.w.forEach(e => e.d.forEach(x => { tot++; if (x) ok++ })); h += `<div class="ahero arun"><span><small>Treino em andamento</small><b>${esc(run.wt.grupo)}</b><small class="arm">${ok} de ${tot} séries feitas</small></span><button class="arx" data-a="rundesc" aria-label="Descartar treino em andamento">✕</button><button class="arc" data-a="runcont">Continuar</button></div>` }
-  else if (dsg && dsg !== "classico") h += dsgLite(a, stk);
-  else { let mom = ""; try { mom = momento(a, nx) } catch (er) { } if (mom) { const bx = document.createElement("div"); bx.innerHTML = mom; bx.querySelectorAll(".mcd").forEach(e => e.remove()); const m0 = bx.querySelector(".mom"); if (m0 && stk) { const x = document.createElement("div"); x.innerHTML = stk; const mk = m0.querySelector(".mk"); mk ? mk.after(x.firstChild) : m0.prepend(x.firstChild) } h += bx.innerHTML } else if (nx) h += `<button class="lhero" data-a="runal" data-id="${nx.t.id}"><span><small>Treino de hoje · ${letra(nx.t)}</small><b>${esc(nx.t.grupo)}</b><small>${(nx.t.exercicios || []).length} exercícios · ≈ ${minFmt(tempoTreino(nx.t.exercicios))}</small>${stk}</span><em>▶</em></button>` }
+  else if (dsg && dsg !== "classico") h += dsgLite(a, stk) + (pl ? `<div class="card plc">${pl}</div>` : "");
+  else { let mom = ""; try { mom = momento(a, nx) } catch (er) { } if (mom) { const bx = document.createElement("div"); bx.innerHTML = mom; bx.querySelectorAll(".mcd").forEach(e => e.remove()); const m0 = bx.querySelector(".mom"); if (m0 && stk) { const x = document.createElement("div"); x.innerHTML = stk; const mk = m0.querySelector(".mk"); mk ? mk.after(x.firstChild) : m0.prepend(x.firstChild) }
+      if (AL2) { const ad = bx.querySelector('[data-a="runadj"]'); if (ad) { ad.className = "lnk mpt"; ad.innerHTML = `⏱ Pouco tempo hoje? <b>Ajustar</b>` } const alvo = m0 || bx.firstElementChild; if (pl && alvo) alvo.insertAdjacentHTML("beforeend", pl) }
+      h += bx.innerHTML } else if (nx) h += `<button class="lhero" data-a="runal" data-id="${nx.t.id}"><span><small>Treino de hoje · ${letra(nx.t)}</small><b>${esc(nx.t.grupo)}</b><small>${(nx.t.exercicios || []).length} exercícios · ≈ ${minFmt(tempoTreino(nx.t.exercicios))}</small>${stk}</span><em>▶</em></button>` + (pl ? `<div class="card plc">${pl}</div>` : "") }
   // 2) Desafios: botão fixo no Início que abre a tela com todos os desafios (2026.12.17-69); com desafio do mês rolando, mostra ele
   { let L = []; try { L = (D.desaf || []).filter(d => dzV2(d) && dzAtivo(d) && d.inicio <= hoje() && (dzPart(d.id, a.id) || ["aberto", "equipes"].includes(d.modo))) } catch (e) { }
     let sub = "desafios da turma e da semana";
     if (L.length) { const d = L.find(x => dzPart(x.id, a.id)) || L[0], eu = dzPart(d.id, a.id); let pos = ""; try { dzCarrega(d.id); const R = dzRows(d.id) || [], k = R.findIndex(r => r.a === a.id); if (k >= 0) pos = `você está em ${k + 1}º` } catch (e) { } sub = `${esc(d.nome)} · ${eu ? (pos || "você está participando") : "toque para participar"}` }
-    h += `<button class="lpr card" data-a="go" data-v="desafios" style="margin-top:10px"><span>🏆</span><span><b>Desafios</b><small>${sub}</small></span><em>›</em></button>` }
+    var dzRow = `<button class="lpr${AL2 ? "" : " card"}" data-a="go" data-v="desafios"${AL2 ? "" : ` style="margin-top:10px"`}><span>🏆</span><span><b>Desafios</b><small>${sub}</small></span><em>›</em></button>`; if (!AL2) h += dzRow }
   // 3) agora: um cartão só
   const AG = agoraLista(a).filter(x => x[0] !== "unl"); // 2026.12.17-69: desbloqueio só no Meu dia; sem "Ver tudo" (o Meu dia já mostra tudo)
   if (AG.length) { const bx = document.createElement("div"); bx.innerHTML = AG[0][1]; const um = bx.firstElementChild ? bx.firstElementChild.outerHTML : AG[0][1]; h += `<div class="lsec"><b>Agora</b></div>` + um }
   // 4) atalhos
-  h += `<button class="lpr card" data-a="go" data-v="hojeA" style="margin-top:10px"><span>${aic("ck")}</span><span><b>Meu dia</b><small>água, hábitos, recados e tudo de hoje</small></span><em>›</em></button>`;
-  { const us = unlSheet(a); h += tolSheet(a) + us + (us ? "" : conqSheet(a)) }
+  if (AL2) { let nu = 0; try { nu = unlOn() ? unlNovos(a).length : 0 } catch (e) { }
+    h += `${AG.length ? "" : `<div class="lsec"><b>Agora</b></div>`}<div class="card agl">${dzRow}<button class="lpr" data-a="go" data-v="hojeA"><span>${aic("ck")}</span><span><b>Meu dia</b><small>água, hábitos e recados</small></span><em>›</em></button>${nu && !S.unlShow ? `<button class="lpr" data-a="unlver"><span>🔓</span><span><b>${nu} ite${nu === 1 ? "m liberado" : "ns liberados"}</b><small>cores e molduras para personalizar seu app</small></span><em>›</em></button>` : ""}</div>`;
+    h += `<div class="lpers">${avatar(p.nome || "P", p.foto_path, "width:34px;height:34px;font-size:14px")}<span><b>Seu personal: ${esc(p.nome || "")}</b>${p.cref ? `<small>CREF ${esc(p.cref)}</small>` : ""}</span>${socIcons(p)}</div>` }
+  else h += `<button class="lpr card" data-a="go" data-v="hojeA" style="margin-top:10px"><span>${aic("ck")}</span><span><b>Meu dia</b><small>água, hábitos, recados e tudo de hoje</small></span><em>›</em></button>`;
+  { const us = AL2 && !S.unlShow ? "" : unlSheet(a); h += tolSheet(a) + us + (us ? "" : conqSheet(a)) }
   unlSync(a); conqSync(a);
   return h;
 }
