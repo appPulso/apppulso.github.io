@@ -15,6 +15,7 @@ self.addEventListener("fetch", e => {
     else if (r.destination === "image") e.respondWith(caches.open(IMG).then(c => c.match(r.url).then(h => h || fetch(r).then(res => { c.put(r.url, res.clone()); return res }).catch(() => h))));
     return;
   }
+  if (r.mode === "navigate") { e.respondWith(abrir(e, r)); return }
   e.respondWith(fetch(r, { cache: "no-cache" }).then(res => { const cp = res.clone(); caches.open(C).then(c => c.put(r, cp)); return res }).catch(() => caches.match(r).then(h => h || (r.mode === "navigate" ? caches.match("index.html") || caches.match("./") : undefined))));
 });
 async function guardado(r, u) {
@@ -45,3 +46,13 @@ self.addEventListener("notificationclick", e => {
   const alvo = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
   e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => { for (const w of ws) { if (w.url.startsWith(self.registration.scope)) { w.focus(); w.postMessage({ tipo: "abrir", url: alvo }); return } } return clients.openWindow(alvo) }));
 });
+
+// 2026.12.20: abrir o app sem ficar preso na rede. Busca a versão nova, mas espera no máximo 0,7 s;
+// passou disso (sinal fraco), abre a versão guardada e a nova fica salva para a próxima abertura.
+async function abrir(e, r) {
+  const net = fetch(r, { cache: "no-cache" }).then(res => { if (res && res.ok) { const cp = res.clone(); e.waitUntil(caches.open(C).then(c => c.put(r, cp))) } return res });
+  e.waitUntil(net.catch(() => { }));
+  const h = (await caches.match(r)) || (await caches.match("index.html")) || (await caches.match("./"));
+  if (!h) return net;
+  return Promise.race([net.then(res => res && res.ok ? res : h, () => h), new Promise(ok => setTimeout(() => ok(h), 700))]);
+}

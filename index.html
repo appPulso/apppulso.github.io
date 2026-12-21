@@ -936,6 +936,9 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 /* 2026.12.20-04 modo leve (aparelho fraco): vidro mais leve, sem desfoque nos cartões, sem cascata */
 html.leve.lqg nav#nv{backdrop-filter:blur(8px) saturate(150%)!important;-webkit-backdrop-filter:blur(8px) saturate(150%)!important}html.leve.lqg .aifab,html.leve.lqg .awa{backdrop-filter:blur(6px) saturate(150%)!important;-webkit-backdrop-filter:blur(6px) saturate(150%)!important}html.leve #app#app *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}html.leve .vcas>*{animation:none!important}
 #stov.stld .stbg::after{content:"";position:absolute;inset:0;margin:auto;width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:stgira .8s linear infinite}@keyframes stgira{to{transform:rotate(360deg)}}
+
+/* 2026.12.20-05 ficha do aluno mais limpa */
+.dchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.dch{all:unset;cursor:pointer;font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--tx)}.dch.bd{background:rgba(255,92,99,.16);color:#ff8589}html[data-t="light"] .dch{background:rgba(0,0,0,.06)}html[data-t="light"] .dch.bd{background:rgba(220,38,38,.1);color:#dc2626}.lpr .pil{all:unset;cursor:pointer;flex:none;font-size:12.5px;font-weight:800;padding:6px 12px;border-radius:999px;background:var(--ac);color:#fff}.lpr .pil.wn{background:rgba(255,92,99,.18);color:#ff8589}.lpr .pil.lt{background:rgba(255,255,255,.08);color:var(--tx)}html[data-t="light"] .lpr .pil.wn{background:rgba(220,38,38,.1);color:#dc2626}.rmline{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.rmline span{flex:1;font-size:14.5px}.rmline em{font-style:normal;color:var(--mute);font-size:13px;flex:none}
 @media print{#fabs,.awa,.sheetx,.sheetbgx,#avhow,.tbar,[data-a="evocard"]{display:none!important}}
 </style></head>
 <body>
@@ -980,7 +983,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.20-04";
+const VERSAO = "2026.12.20-05";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -4330,12 +4333,17 @@ function vNovo() {
 }
 function vDetalhe() {
   const a = alunoById(S.sel); if (!a) return vAlunos();
-  const p = perDe(a), ts = treinosDe(a), le = lastExec(a), vn = a.vencimento ? dias(a.vencimento) : null;
-  const status = [le ? "último treino " + (dias(le) === 0 ? "hoje" : -dias(le) === 1 ? "ontem" : "há " + (-dias(le)) + " dias") : "ainda não treinou", vn === null ? "" : vn < 0 ? `<span style="color:#ff8589">plano vencido</span>` : vn <= 5 ? `<span style="color:#ffc14d">vence em ${vn} dia${vn === 1 ? "" : "s"}</span>` : "plano até " + br(a.vencimento), (D.mpa || []).some(x => x.aluno_id === a.id && x.status === "ativa") ? `<span style="color:#5fd98f">🔁 renova no cartão</span>` : ""].filter(Boolean).join(" · ");
-  let h = `<button class="back" data-a="go" data-v="alunos">‹ Voltar</button><div class="top">${avatar(a.nome, a.foto_path, "width:64px;height:64px;font-size:26px")}<div style="min-width:0"><h1 style="margin:0">${esc(a.nome)}</h1><span class="sub">${status}</span></div></div>`;
-  { const bq = bloqInfo(a, D.me), lib = false; if (bq || lib) h += `<div class="card bloqc"><div class="exh"><b>${bq ? "🔒 Acesso bloqueado" : "🔓 Acesso liberado"}</b><span class="tag ${bq ? "bd" : "ok"}">${bq ? "desde " + br(bq.desde) : "até " + br(a.liberado_ate)}</span></div><p class="sub" style="margin:4px 0 10px">${bq ? "O plano venceu em " + br(a.vencimento) + ". O acesso volta assim que o pagamento for registrado." : "Você liberou o acesso mesmo com o plano vencido."}</p></div>` }
-  h += proxCard(a);
-  { const nq = cofreLista(a).filter(m => m.ok).length; if (nq) h += `<button class="card lag" data-a="go" data-v="cofre"><span>🏅</span><span><b>${nq} conquistas</b><small>Ver o cofre de ${esc(pn1(a.nome))}</small></span><em>›</em></button>` } h += dorCard(a);
+  const p = perDe(a), ts = treinosDe(a), le = lastExec(a), vn = a.vencimento ? dias(a.vencimento) : null, DET2 = tkOn("tk_det2_off"), bq0 = bloqInfo(a, D.me), nq0 = cofreLista(a).filter(m => m.ok).length;
+  const status = [le ? "último treino " + (dias(le) === 0 ? "hoje" : -dias(le) === 1 ? "ontem" : "há " + (-dias(le)) + " dias") : "ainda não treinou", vn === null ? "" : vn < 0 ? (DET2 && bq0 ? "" : `<span style="color:#ff8589">plano vencido</span>`) : vn <= 5 ? `<span style="color:#ffc14d">vence em ${vn} dia${vn === 1 ? "" : "s"}</span>` : "plano até " + br(a.vencimento), (D.mpa || []).some(x => x.aluno_id === a.id && x.status === "ativa") ? `<span style="color:#5fd98f">🔁 renova no cartão</span>` : ""].filter(Boolean).join(" · ");
+  let h = `<button class="back" data-a="go" data-v="alunos">‹ Voltar</button><div class="top">${avatar(a.nome, a.foto_path, "width:64px;height:64px;font-size:26px")}<div style="min-width:0"><h1 style="margin:0">${esc(a.nome)}</h1><span class="sub">${status}</span>${DET2 && (bq0 || nq0) ? `<div class="dchips">${bq0 ? `<span class="dch bd">🔒 ${bq0.teste ? "Teste acabou" : "Bloqueado"}</span>` : ""}${nq0 ? `<button class="dch" data-a="go" data-v="cofre">🏅 ${nq0} conquista${nq0 > 1 ? "s" : ""}</button>` : ""}</div>` : ""}</div></div>`;
+  if (DET2) { const R = [], P = !progCard(a) && D.per.find(x => x.aluno_id === a.id && perOculta(x));
+    if (bq0) R.push(`<div class="lpr"><span>🔒</span><span><b>${bq0.teste ? "Teste grátis acabou" : "Acesso bloqueado"}</b><small>${bq0.teste ? "Acabou em " + br(bq0.desde).slice(0, 5) : "Venceu " + br(a.vencimento).slice(0, 5)} · volta ao marcar o pagamento</small></span><button class="pil wn" data-a="pagou2" data-id="${a.id}">Marcar pago</button></div>`);
+    if (P) { const A0 = D.per.find(x => x.id === P.origem), rs = P.status === "rascunho"; R.push(`<button class="lpr" data-a="proxabre" data-id="${P.id}"><span>🔁</span><span><b>${rs ? "Próxima rotina pronta" : "Próxima rotina aprovada"}</b><small>${rs ? `${esc(A0 ? A0.nome : "A atual")} ${A0 && A0.fim && dias(A0.fim) < 0 ? "venceu" : "vence"} ${br(A0 && A0.fim ? A0.fim : P.inicio).slice(0, 5)}${P.fase ? " · fase " + fNome(P.fase) : ""}` : `Começa em ${br(P.inicio).slice(0, 5)}${P.fase ? " · fase " + fNome(P.fase) : ""}`}</small></span><span class="pil${rs ? "" : " lt"}">${rs ? "Revisar" : "Ver"}</span></button>`) }
+    if (R.length) h += `<div class="exh" style="margin:14px 4px 8px"><b>Precisa de você</b></div><div class="card lprc">${R.join("")}</div>`;
+    if (!P) h += proxCard(a); h += dorCard(a) }
+  else { const bq = bloqInfo(a, D.me), lib = false; if (bq || lib) h += `<div class="card bloqc"><div class="exh"><b>${bq ? "🔒 Acesso bloqueado" : "🔓 Acesso liberado"}</b><span class="tag ${bq ? "bd" : "ok"}">${bq ? "desde " + br(bq.desde) : "até " + br(a.liberado_ate)}</span></div><p class="sub" style="margin:4px 0 10px">${bq ? "O plano venceu em " + br(a.vencimento) + ". O acesso volta assim que o pagamento for registrado." : "Você liberou o acesso mesmo com o plano vencido."}</p></div>` }
+  if (!DET2) { h += proxCard(a);
+  { const nq = cofreLista(a).filter(m => m.ok).length; if (nq) h += `<button class="card lag" data-a="go" data-v="cofre"><span>🏅</span><span><b>${nq} conquistas</b><small>Ver o cofre de ${esc(pn1(a.nome))}</small></span><em>›</em></button>` } h += dorCard(a) }
   const qi = (ic, t, attr, badge) => `<button class="qi" ${attr}><i>${ic}${badge ? `<em>${badge}</em>` : ""}</i>${t}</button>`;
   h += `<div class="card qgrid">${a.whatsapp ? `<a class="qi" target="_blank" rel="noopener" href="https://wa.me/${waNum(a.whatsapp)}"><i>💬</i>WhatsApp</a>` : qi("💬", "WhatsApp", `data-a="go" data-v="editaluno"`)}${qi("🔑", "Acesso", `data-a="acc"`, a.user_id ? "" : "!")}${qi("📏", "Avaliações", `data-a="go" data-v="aval"`)}${qi("⋯", "Mais", `data-a="dmore"`)}</div>`; h += presCard(a);
   const act = !!a.user_id, cvt = (S.conv || {})[a.id], pn = a.nome.split(" ")[0], msg = !act ? `Oi, ${pn}! 💪 Seu treino agora é pelo app.
@@ -4355,8 +4363,12 @@ Vale 7 dias e só funciona 1 vez. Depois é só entrar com seu WhatsApp e a senh
   const hm = D.humor.filter(x => x.aluno_id === a.id).sort((x, y) => y.data.localeCompare(x.data)).slice(0, 7).reverse();
   if (hm.length) h += `<p class="sub" style="margin:0 4px 10px">Humor recente: <span style="font-size:18px;letter-spacing:2px">${hm.map(x => `<span title="${br(x.data)}">${HUM[x.nivel - 1]}</span>`).join("")}</span></p>`;
   const nArq = perSt(a, "arquivada").length, nExc = perSt(a, "excluida").length;
-  if (ts.length) h += freqSemana(a.id, "Frequência da semana");
-  if (D.exec.some(e => e.aluno_id === a.id && (Date.now() - new Date(e.criado_em || e.data).getTime()) < 96 * 36e5)) h += recupCard(a.id, 1);
+  const rec4 = D.exec.some(e => e.aluno_id === a.id && (Date.now() - new Date(e.criado_em || e.data).getTime()) < 96 * 36e5);
+  if (DET2 && ts.length) { let f = freqSemana(a.id, "Esta semana"); if (rec4) { const Rr = recup(a.id), ks = Object.keys(Rr).filter(k => k !== "abdutor" && k !== "ombroP"), ds = ks.filter(k => Rr[k] < 45).sort((x, y) => Rr[x] - Rr[y]).slice(0, 3), ab = S.rmAb === a.id;
+      const ln = `<button class="rmline" data-a="rmver" data-id="${a.id}" aria-expanded="${ab}"><span>💪 Músculos: ${ds.length ? `<b style="color:var(--wn)">${ds.map(k => MNOME[k].toLowerCase()).join(", ")} recuperando</b>` : `<b style="color:#5fd98f">tudo recuperado</b>`}</span><em>${ab ? "fechar ‹" : "ver corpo ›"}</em></button>`;
+      f = f.replace(/<\/div>$/, ln + "</div>") + (ab ? recupCard(a.id, 1) : "") } h += f }
+  else { if (ts.length) h += freqSemana(a.id, "Frequência da semana");
+  if (rec4) h += recupCard(a.id, 1) }
   h += ckCardPro(a); { const vp = vexDe(a.id).filter(v => !v.resposta); if (vp.length) h += `<h2>🎥 Vídeos para corrigir (${vp.length})</h2>` + vp.map(v => vexItem(v, 1)).join("") } h += habProCard(a) + (S.habm ? habSheetPro(a) : "");
   h += `<div class="exh" style="margin:16px 4px 8px"><b style="font-size:13px;letter-spacing:.08em;color:var(--mute)">ROTINAS DE TREINO</b><button class="lnk" data-a="newprog" style="color:var(--ac);font-weight:700">+ Criar rotina</button></div><div class="rtabs"><button data-a="perlist" data-s="arquivada">🗄 Arquivadas${nArq ? ` (${nArq})` : ""}</button><button data-a="perlist" data-s="excluida">🗑 Excluídas${nExc ? ` (${nExc})` : ""}</button></div>`;
   const pm = S.pmore && D.per.find(x => x.id === S.pmore);
@@ -8412,6 +8424,8 @@ async function A(act, t) { if (S.wag) pingTreino();
         const r = await sb.from("stories").insert(row).select().single(); if (r.error) throw r.error; D.st = (D.st || []).concat(r.data); if (c.url) URL.revokeObjectURL(c.url); S.stc = null; stComp(); toast(row.aprovado ? "📸 Story publicado" : "📸 Enviado. Aparece depois da aprovação"); return keep() }
       catch (e) { c.env = false; stComp(); return toast("Não publicou. Confira a internet e tente de novo") } }
     case "stver": { const G = stGrupos(); let gi = G.findIndex(g => g.uid === d.u); if (gi < 0) return; let si = 0; if (d.id) si = Math.max(0, G[gi].L.findIndex(s => s.id === d.id)); else { const vis = new Set((D.stv || []).filter(v => v.user_id === stMe()).map(v => v.story_id)), k = G[gi].L.findIndex(s => !vis.has(s.id)); if (k > 0 && d.u !== stMe()) si = k } S.stv = { G, gi, si }; return stDraw() }
+    case "rmver": S.rmAb = S.rmAb === d.id ? null : d.id; return keep();
+    case "pagou2": { const a = alunoById(d.id); if (!a) return; if (!confirm(`Registrar o pagamento de ${pn1(a.nome)}? O acesso volta na hora e o vencimento passa para daqui a ${S.fm > 1 ? 30 * S.fm : 30} dias.`)) return; return A("pagou", t) }
     case "stx": stFecha(); return keep();
     case "stnext": { const v = S.stv; if (!v) return; v.lista = false; if (v.si < v.G[v.gi].L.length - 1) v.si++; else if (v.gi < v.G.length - 1) { v.gi++; v.si = 0 } else { stFecha(); return keep() } return stDraw() }
     case "stprev": { const v = S.stv; if (!v) return; v.lista = false; if (v.si > 0) v.si--; else if (v.gi > 0) { v.gi--; v.si = v.G[v.gi].L.length - 1 } return stDraw() }
