@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Excluir conta · Pulso</title>
+<meta name="theme-color" content="#F6F6F8">
+<meta name="robots" content="noindex">
+<style>
+  body{margin:0;background:#F6F6F8;color:#16161A;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  main{max-width:720px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;margin:0 0 4px;letter-spacing:-.02em}
+  h2{font-size:17px;margin:28px 0 6px}
+  .sub{color:#6B6B73;font-size:14px;margin:0 0 20px}
+  .card{background:#fff;border-radius:16px;padding:18px 20px;box-shadow:0 1px 2px rgba(16,16,24,.04),0 4px 14px rgba(16,16,24,.04);margin-bottom:14px}
+  ul,ol{padding-left:20px;margin:6px 0}
+  a{color:#D90429}
+  .brand{font-weight:800;letter-spacing:2px;font-size:14px;margin-bottom:18px}
+  .brand::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#D90429;margin-left:6px;vertical-align:middle}
+  label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+  input{width:100%;box-sizing:border-box;font:inherit;padding:12px 14px;border:1px solid #DADAE0;border-radius:12px;background:#fff}
+  button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px 16px;width:100%;margin-top:14px;cursor:pointer;background:#16161A;color:#fff}
+  button.del{background:#D90429}
+  button.alt{background:#ECECF0;color:#16161A}
+  button[disabled]{opacity:.55;cursor:default}
+  .tabs{display:flex;gap:8px;margin:4px 0 6px}
+  .tabs button{margin:0;padding:9px 12px;width:auto;background:#ECECF0;color:#16161A;font-weight:600;font-size:14px}
+  .tabs button[aria-pressed=true]{background:#16161A;color:#fff}
+  .msg{margin-top:12px;font-size:14px;padding:10px 12px;border-radius:10px;background:#FFF1F2;color:#9F1239}
+  .msg.ok{background:#ECFDF5;color:#065F46}
+  .nav{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin-top:28px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">PULSO</div>
+  <h1>Excluir sua conta do Pulso</h1>
+  <p class="sub">Use esta página para apagar sua conta e seus dados sem precisar abrir o aplicativo.</p>
+
+  <div class="card">
+    <h2 style="margin-top:0">O que é apagado</h2>
+    <ul>
+      <li><b>Conta de aluno:</b> seu login, cadastro, treinos, execuções, avaliações, fotos, anamnese, plano alimentar, fotos de refeições, mensagens, stories, pontos, desafios, duelos, check-ins e hábitos.</li>
+      <li><b>Conta de personal:</b> seu login, cadastro, rotinas, agenda e todos os dados dos alunos vinculados a você. Os alunos perdem o acesso ao acompanhamento.</li>
+      <li>As notificações deixam de ser enviadas para os seus aparelhos.</li>
+    </ul>
+    <h2>O que pode continuar guardado</h2>
+    <ul>
+      <li>Por até 7 dias, nas cópias de segurança automáticas do banco, que depois são substituídas.</li>
+      <li>Se você comprou um treino pronto, o comprovante da venda (nome, e-mail, WhatsApp, valor e data) continua com o personal que vendeu, como registro da venda.</li>
+      <li>Pagamentos feitos pelo Mercado Pago ficam registrados no Mercado Pago, conforme as obrigações legais e a política dele.</li>
+    </ul>
+    <p style="margin-bottom:0">A exclusão é definitiva e não pode ser desfeita.</p>
+  </div>
+
+  <div class="card" id="passo1">
+    <h2 style="margin-top:0">1. Confirme que a conta é sua</h2>
+    <p class="sub" style="margin:0 0 6px">Entre com os mesmos dados que você usa no app. Os dados digitados aqui servem só para confirmar a sua identidade.</p>
+    <div class="tabs" role="group" aria-label="Forma de entrar">
+      <button type="button" data-modo="email" aria-pressed="true">E-mail e senha</button>
+      <button type="button" data-modo="wa" aria-pressed="false">WhatsApp e senha</button>
+    </div>
+    <form id="fEmail" autocomplete="on">
+      <label for="em">E-mail</label><input id="em" type="email" autocomplete="username" required>
+      <label for="pw">Senha</label><input id="pw" type="password" autocomplete="current-password" required>
+      <button type="submit">Confirmar</button>
+    </form>
+    <form id="fWa" hidden>
+      <label for="wa">WhatsApp com DDD</label><input id="wa" inputmode="numeric" autocomplete="tel" placeholder="(71) 99999-9999" required>
+      <label for="pin">Senha de 6 números</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" required>
+      <button type="submit">Confirmar</button>
+    </form>
+    <p class="sub" style="margin:12px 0 0">Entra com o Google? Abra o app e vá em <b>Menu → Excluir minha conta</b>, ou peça pelo WhatsApp no passo 3.</p>
+    <div class="msg" id="m1" hidden></div>
+  </div>
+
+  <div class="card" id="passo2" hidden>
+    <h2 style="margin-top:0">2. Confirme a exclusão</h2>
+    <p>Conta encontrada: <b id="quem"></b></p>
+    <label for="cf">Para confirmar, digite <b>EXCLUIR</b></label>
+    <input id="cf" autocomplete="off" autocapitalize="characters" placeholder="EXCLUIR">
+    <button class="del" id="bDel" type="button">Excluir minha conta para sempre</button>
+    <button class="alt" id="bSair" type="button">Cancelar</button>
+    <div class="msg" id="m2" hidden></div>
+  </div>
+
+  <div class="card" id="feito" hidden>
+    <h2 style="margin-top:0">Conta excluída</h2>
+    <p style="margin:0">Sua conta e seus dados foram apagados. Obrigado por ter usado o Pulso.</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">3. Não consegue entrar?</h2>
+    <p>Peça a exclusão pelo WhatsApp <a id="wlink" href="https://wa.me/5571982154351?text=Quero%20excluir%20minha%20conta%20do%20Pulso">(71) 98215-4351</a> ou pelo Instagram <a href="https://instagram.com/_kaiquepersonal">@_kaiquepersonal</a>. Informe o nome e o e-mail ou WhatsApp da conta.</p>
+    <p style="margin-bottom:0">Antes de apagar, confirmamos que o pedido veio do dono da conta pelo e-mail ou WhatsApp cadastrado. O pedido é atendido em até 15 dias, e você recebe a confirmação quando terminar.</p>
+  </div>
+
+  <div class="nav"><a href="privacidade.html">Política de Privacidade</a><a href="termos.html">Termos de uso</a><a href="./">Abrir o Pulso</a></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(() => {
+  const URL_SB = "https://oizptoylwitbdssejtax.supabase.co", KEY = "sb_publishable_0V7fEaNGcK9f1lRyKHfKpg_IFgikdCm";
+  // Sessão só desta página: não grava no aparelho e não mexe no login do app.
+  const sb = supabase.createClient(URL_SB, KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "pulso-excluir-conta" } });
+  const $ = id => document.getElementById(id);
+  const msg = (el, t, ok) => { el.textContent = t; el.className = "msg" + (ok ? " ok" : ""); el.hidden = !t };
+  let uid = null;
+
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    $("fEmail").hidden = b.dataset.modo !== "email"; $("fWa").hidden = b.dataset.modo !== "wa"; msg($("m1"), "");
+  });
+
+  const ocupado = (f, on, txt) => { const b = f.querySelector("button[type=submit]"); b.disabled = on; b.textContent = on ? "Confirmando…" : (txt || "Confirmar") };
+  const traduz = e => /invalid login|invalid credentials/i.test(e && e.message || "") ? "E-mail ou senha incorretos." : /email not confirmed/i.test(e && e.message || "") ? "Confirme seu e-mail antes (veja a caixa de entrada)." : "Não foi possível confirmar agora. Tente de novo.";
+
+  async function achou(user) {
+    uid = user.id; const em = String(user.email || ""), [u0, d0] = em.split("@"); $("quem").textContent = d0 ? u0.slice(0, 2) + "•••@" + d0 : "sua conta";
+    $("passo1").hidden = true; $("passo2").hidden = false; $("cf").focus();
+  }
+
+  $("fEmail").onsubmit = async ev => {
+    ev.preventDefault(); const f = ev.target; ocupado(f, true); msg($("m1"), "");
+    try {
+      const { data, error } = await sb.auth.signInWithPassword({ email: $("em").value.trim().toLowerCase(), password: $("pw").value });
+      if (error || !data.user) return msg($("m1"), traduz(error));
+      await achou(data.user);
+    } catch (e) { msg($("m1"), "Sem internet. Confira a conexão e tente de novo.") } finally { ocupado(f, false) }
+  };
+
+  $("fWa").onsubmit = async ev => {
+    ev.preventDefault(); const f = ev.target; msg($("m1"), "");
+    const wa = $("wa").value.replace(/\D/g, ""), pin = $("pin").value.replace(/\D/g, "");
+    if (wa.length < 10) return msg($("m1"), "Digite seu WhatsApp com DDD.");
+    if (pin.length !== 6) return msg($("m1"), "A senha tem 6 números.");
+    ocupado(f, true);
+    try {
+      const r = await fetch(URL_SB + "/functions/v1/aluno-acesso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "entrar", wa, pin }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) return msg($("m1"), j.erro || "WhatsApp ou senha incorretos.");
+      const { data, error } = await sb.auth.signInWithPassword({ email: j.email, password: j.senha });
+      if (error || !data.user) return msg($("m1"), "WhatsApp ou senha incorretos.");
+      await achou(data.user);
+    } catch (e) { msg($("m1"), "Sem internet. Confira a conexão e tente de novo.") } finally { ocupado(f, false) }
+  };
+
+  $("bSair").onclick = async () => { try { await sb.auth.signOut({ scope: "local" }) } catch (_) { } uid = null; $("passo2").hidden = true; $("passo1").hidden = false; $("cf").value = ""; msg($("m2"), "") };
+
+  $("bDel").onclick = async () => {
+    if ($("cf").value.trim().toUpperCase() !== "EXCLUIR") return msg($("m2"), "Digite EXCLUIR para confirmar.");
+    if (!confirm("Última confirmação: excluir sua conta e todos os dados agora?")) return;
+    const b = $("bDel"); b.disabled = true; b.textContent = "Excluindo…"; msg($("m2"), "");
+    let erro = null;
+    try {
+      const { data, error } = await sb.functions.invoke("excluir-conta", { body: { confirmo: "EXCLUIR" } });
+      if (error) { try { erro = (await error.context.json()).error } catch (_) { erro = "Sem conexão. Tente de novo." } }
+      else if (!data || !data.ok) erro = (data && data.error) || "Não consegui excluir agora.";
+    } catch (_) { erro = "Sem conexão. Tente de novo." }
+    if (erro) { b.disabled = false; b.textContent = "Excluir minha conta para sempre"; return msg($("m2"), erro) }
+    // Limpa deste aparelho o que o app guardou da conta apagada (só dessa conta).
+    try {
+      for (const k of Object.keys(localStorage)) if (uid && k.includes(uid)) localStorage.removeItem(k);
+      const tk = "sb-oizptoylwitbdssejtax-auth-token", s = localStorage.getItem(tk);
+      if (s && uid && s.includes(uid)) localStorage.removeItem(tk);
+    } catch (_) { }
+    try { await sb.auth.signOut({ scope: "local" }) } catch (_) { }
+    $("passo2").hidden = true; $("feito").hidden = false;
+  };
+})();
+</script>
+</body>
+</html>
