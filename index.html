@@ -993,6 +993,9 @@ html.leve.lqg nav#nv{backdrop-filter:blur(8px) saturate(150%)!important;-webkit-
 
 /* 2026.12.21-19 calendário de treinos */
 .fqbt{all:unset;display:block;width:100%;cursor:pointer;box-sizing:border-box}.fqcal{display:block;margin-top:8px;font-size:12.5px;color:var(--ac);font-weight:600}.calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.calh b{font-size:15px}.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}.calg>i{font-style:normal;font-size:11px;color:var(--mute);font-weight:700;padding-bottom:2px}.cald{all:unset;cursor:pointer;position:relative;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:13.5px;font-weight:600;color:var(--ink,var(--tx))}.cald[disabled]{opacity:.28;cursor:default}.cald.ok{background:var(--ac);color:#fff}.cald.at{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ac) 55%,transparent)}.cald.hj{text-decoration:underline;text-underline-offset:3px}.cald.sel{outline:2px solid var(--ink,#fff);outline-offset:2px}.cald sup{position:absolute;top:-3px;right:-2px;font-size:9.5px;background:var(--wn,#f5b400);color:#000;border-radius:999px;padding:1px 4px;line-height:1.2}.call{display:flex;gap:14px;margin-top:10px;font-size:11.5px;color:var(--mute)}.call i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}.call i.ok{background:var(--ac)}.call i.at{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ac) 55%,transparent)}.calth{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.calth small{color:var(--mute)}.caltags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}.caltags span{font-size:12px;padding:4px 9px;border-radius:999px;background:color-mix(in srgb,var(--mute) 14%,transparent)}.caltags .bd{background:color-mix(in srgb,#ff4d4d 22%,transparent)}.caltr .xtlw{margin-top:8px}
+
+/* 2026.12.21-20 aeróbico e água */
+.aes{display:grid;grid-template-columns:1fr 1fr;gap:10px}.aes .card{margin:0;padding:12px 14px}.aes small{display:block;color:var(--mute);font-size:12px}.aes b{display:block;font-size:19px;margin:4px 0 8px}.aes b em{font-style:normal;font-size:12px;color:var(--mute);font-weight:500}.aes .bar{margin:0}.aebt{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.aebt .btn{margin:0;padding:0 6px;font-size:13.5px;white-space:nowrap;letter-spacing:-.1px}.aenota{margin:8px 2px 4px;font-size:12.5px}.aenota .lnk{font-size:12.5px;margin-left:6px}.aelist{padding:4px 14px}.aer{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}.aer:first-child{border-top:0}.aer>span:nth-child(2){flex:1;min-width:0}.aer b{display:block;font-size:14.5px}.aer small{color:var(--mute);font-size:12px}.aer em{font-style:normal;font-weight:700;color:var(--ok)}.aei{width:38px;height:38px;flex:none;border-radius:12px;display:grid;place-items:center;font-size:19px;background:color-mix(in srgb,var(--mute) 14%,transparent)}.aepr{font:inherit;color:inherit;text-align:left;border:0;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:12px}.aepr.card{padding:14px}.aepr>span:nth-child(2){flex:1}.aepr b{display:block}.aepr small{color:var(--mute);font-size:12px}.aepr em{font-style:normal;color:var(--mute);font-size:18px}
 @media print{#fabs,.awa,.sheetx,.sheetbgx,#avhow,.tbar,[data-a="evocard"]{display:none!important}}
 </style></head>
 <body>
@@ -1037,7 +1040,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.21-19";
+const VERSAO = "2026.12.21-20";
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
@@ -3296,6 +3299,26 @@ function vCalc() {
 
 // ---------- atividades livres ----------
 const ATIV = ["Caminhada", "Corrida", "Esteira", "Bicicleta", "Escada", "Elíptico", "HIIT", "Natação", "Aula coletiva", "Futebol", "Outra"];
+// 2026.12.21-20: tela nova do aluno
+const ATIC = { Caminhada: "🚶", Corrida: "🏃", Esteira: "🏃", Bicicleta: "🚴", Escada: "🪜", "Elíptico": "⛷️", HIIT: "⚡", "Natação": "🏊", "Aula coletiva": "💃", Futebol: "⚽" };
+function vAtiv2() {
+  const a = D.aluno, ag = Math.round(aguaL(a.id) / .2), ml = ag * 200, mA = aguaMeta, pA = Math.min(100, Math.round(ag / mA * 100));
+  const sem = segunda(), LW = (D.ativ || []).filter(x => x.aluno_id === a.id && x.data >= sem).sort((x, y) => y.data.localeCompare(x.data)), tot = LW.reduce((t, x) => t + (+x.minutos || 0), 0), mM = habMeta(a).aerobico || 150, pM = Math.min(100, Math.round(tot / mM * 100));
+  const L2 = fmL => fmL >= 1000 ? String(+(fmL / 1000).toFixed(1)).replace(".", ",") + " L" : fmL + " ml";
+  let h = `<button class="back" data-a="go" data-v="aluno">‹ Voltar</button><h1>Aeróbico e água</h1>`;
+  h += `<div class="aes"><div class="card"><small>💧 Água hoje</small><b>${L2(ml)} <em>de ${String(mA * .2).replace(".", ",")} L</em></b><div class="bar"><i style="width:${pA}%;${pA >= 100 ? "background:var(--ok)" : ""}"></i></div></div><div class="card"><small>🏃 Aeróbico na semana</small><b>${tot} min <em>de ${mM}</em></b><div class="bar"><i style="width:${pM}%;${pM >= 100 ? "background:var(--ok)" : ""}"></i></div></div></div>`;
+  h += `<div class="aebt"><button class="btn" data-a="agua" data-d="1" aria-label="Mais 200 ml">＋ 1 copo (200 ml)</button><button class="btn" data-a="atopen">＋ Registrar atividade</button></div><p class="sub aenota">Cada atividade registrada vale 10 pontos.${ag ? ` <button class="lnk" data-a="agua" data-d="-1">Tirar 1 copo</button>` : ""}</p>`;
+  if (S.atOpen) h += `<div class="card"><div class="exh"><b>Nova atividade</b><button class="lnk" data-a="atfecha">Cancelar</button></div><label for="at">Atividade</label><select id="at">${opts(ATIV)}</select><div class="grid2"><div><label for="am">Minutos</label><input id="am" inputmode="numeric" value="30"></div><div><label for="ad2">Data</label><input id="ad2" type="date" value="${hoje()}"></div></div><label>Intensidade</label><div class="ck5" style="margin-bottom:10px">${INTS.map(([k, n]) => `<button data-a="ativint" data-v="${k}" aria-pressed="${(S.aint || "moderada") === k}">${n}</button>`).join("")}</div><label for="afc">FC média (opcional)</label><input id="afc" inputmode="numeric" placeholder="ex.: 140"><button class="btn" data-a="addativ">Registrar atividade</button></div>`;
+  const dsem = d => new Date(d + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long" }).replace("-feira", "");
+  const row = (x, sub) => `<div class="aer"><span class="aei">${ATIC[x.tipo] || "🏅"}</span><span><b>${esc(x.tipo)} · ${x.minutos} min</b><small>${sub}${x.intensidade ? " · " + esc(x.intensidade) : ""}${x.fc ? " · " + x.fc + " bpm" : ""}</small></span><em>+10</em></div>`;
+  h += `<h2>Esta semana</h2><div class="card aelist">${LW.length ? LW.map(x => row(x, dsem(x.data))).join("") : `<p class="sub" style="margin:4px 0">Nenhuma atividade esta semana ainda.</p>`}</div>`;
+  const ANT = (D.ativ || []).filter(x => x.aluno_id === a.id && x.data < sem).sort((x, y) => y.data.localeCompare(x.data));
+  if (ANT.length) h += S.atMais ? `<h2>Anteriores</h2><div class="card aelist">${ANT.slice(0, 15).map(x => row(x, br(x.data))).join("")}</div>` : `<button class="lnk" data-a="atmais" style="margin:-4px 0 12px">Ver atividades anteriores</button>`;
+  const rec = praRec(a.id), ab = S.praAb || PRA.on;
+  h += `<button class="card aepr" data-a="praab" aria-expanded="${!!ab}"><span class="aei">🧱</span><span><b>Prancha e abdômen</b><small>cronômetro · ${rec ? "seu recorde " + mmss(rec) : "sem recorde ainda"}</small></span><em>${ab ? "⌃" : "›"}</em></button>`;
+  if (ab) h += extrasCard().replace("<h2>Prancha e abdômen</h2>", "");
+  return h;
+}
 function vAtiv() {
   let h = `<button class="back" data-a="go" data-v="aluno">‹ Voltar</button><h1>Aeróbico e atividades</h1><p class="sub">Fez cardio, aula ou esporte? Registre e ganhe 10 pontos.</p>${D.aluno ? aeroCard(D.aluno) : ""}${LS.g("tk_atv2_off") !== "1" && !S.atOpen ? `<button class="btn" data-a="atopen" style="margin:0 0 12px">＋ Registrar atividade</button>` : ""}<div class="card"${LS.g("tk_atv2_off") !== "1" && !S.atOpen ? " hidden" : ""}><label for="at">Atividade</label><select id="at">${opts(ATIV)}</select><div class="grid2"><div><label for="am">Minutos</label><input id="am" inputmode="numeric" value="30"></div><div><label for="ad2">Data</label><input id="ad2" type="date" value="${hoje()}"></div></div><label>Intensidade</label><div class="ck5" style="margin-bottom:10px">${INTS.map(([k, n]) => `<button data-a="ativint" data-v="${k}" aria-pressed="${(S.aint || "moderada") === k}">${n}</button>`).join("")}</div><label for="afc">FC média (opcional)</label><input id="afc" inputmode="numeric" placeholder="ex.: 140"><button class="btn" data-a="addativ">Registrar atividade</button></div>`;
   const L = D.ativ.slice().sort((a, b) => b.data.localeCompare(a.data)).slice(0, LS.g("tk_atv2_off") !== "1" && !S.atMais ? 5 : 10);
@@ -6877,7 +6900,9 @@ AX.calvolta = () => { const v = S.calVolta || (S.role === "aluno" ? "aluno" : "d
 AX.calmes = d => { S.calM = Math.min(0, (S.calM || 0) + (+d.d)); return keep() };
 AX.caldia = d => { S.calD = d.d; keep(); const x = document.querySelector(".calc"); if (x) { const y = x.getBoundingClientRect().bottom + scrollY - 70; scrollTo({ top: y, behavior: "smooth" }) } };
 AX.fttab = d => { S.ftTab = d.v; scrollTo(0, 0); return keep() };
-AX.atopen = () => { S.atOpen = 1; return keep() };
+AX.atopen = () => { S.atOpen = 1; keep(); const f = document.getElementById("at"); if (f) f.closest(".card").scrollIntoView({ behavior: "smooth", block: "start" }) };
+AX.atfecha = () => { S.atOpen = 0; return keep() };
+AX.praab = () => { S.praAb = !S.praAb; return keep() };
 AX.atmais = () => { S.atMais = 1; return keep() };
 AX.onbab = () => { S.onbAb = !S.onbAb; return keep() };
 AX.onbx = () => { try { localStorage.setItem("tk_onb_" + D.aluno.id, "1") } catch (e) { } return keep() };
@@ -7486,7 +7511,7 @@ function aguaCard(a) {
   const ag = Math.round(aguaL(a.id) / .2), ml = ag * 200, meta = aguaMeta, ok = ag >= meta;
   return `<div class="card lagua"><div class="exh"><b>💧 Água de hoje</b><span class="${ok ? "tag ok" : "sub"}" style="margin:0">${ok ? "meta batida ✓" : `${ml >= 1000 ? String(+(ml / 1000).toFixed(1)).replace(".", ",") + " L" : ml + " ml"} de ${String(meta * .2).replace(".", ",")} L`}</span></div><div class="lcopos">${Array.from({ length: meta }, (_, i) => `<i class="${i < ag ? "on" : ""}"></i>`).join("")}</div><div class="row" style="margin:10px 0 0;gap:8px"><button class="btn alt" style="margin:0;flex:1" data-a="agua" data-d="-1"${ag ? "" : " disabled"} aria-label="Menos 200 ml">− 200 ml</button><button class="btn" style="margin:0;flex:2" data-a="agua" data-d="1" aria-label="Mais 200 ml">+ 1 copo (200 ml)</button></div></div>`;
 }
-VX.ativ = function () { let h = vAtiv(); if (!D.aluno) return h; h = h.replace("<h1>Aeróbico e atividades</h1>", "<h1>Aeróbico e água</h1>"); const k = h.indexOf("</p>"); return k > 0 ? h.slice(0, k + 4) + aguaCard(D.aluno) + h.slice(k + 4) : aguaCard(D.aluno) + h };
+VX.ativ = function () { if (D.aluno && LS.g("tk_atv2_off") !== "1") return vAtiv2(); let h = vAtiv(); if (!D.aluno) return h; h = h.replace("<h1>Aeróbico e atividades</h1>", "<h1>Aeróbico e água</h1>"); const k = h.indexOf("</p>"); return k > 0 ? h.slice(0, k + 4) + aguaCard(D.aluno) + h.slice(k + 4) : aguaCard(D.aluno) + h };
 
 VX.feed = function () { const h = vFeed(), ev = (S.ftf || "tudo") === "tudo" ? evoSemana() : ""; if (!ev) return h; const k0 = h.indexOf("<!--evo-->"); if (k0 >= 0) return h.slice(0, k0) + ev + h.slice(k0); const k = h.indexOf("</p>"); return k > 0 ? h.slice(0, k + 4) + ev + h.slice(k + 4) : ev + h };
 
@@ -9472,7 +9497,7 @@ async function A(act, t) { if (S.wag) pingTreino();
     case "rest": S.rest = +d.s; return keep();
     case "go2calc": S.calcBack = "treino"; return go("calc");
     case "calcular": S.cc = { ex: val("cex"), w: val("cw2"), r: val("cr2") }; if (!S.cc.w || !S.cc.r) toast("Preencha a carga e as repetições"); return render();
-    case "addativ": { if (!D.aluno) return; const m = parseInt(val("am")); if (!(m > 0)) return toast("Informe os minutos."); await run(sb.from("atividades").insert({ aluno_id: D.aluno.id, tipo: val("at"), minutos: m, data: val("ad2") || hoje(), intensidade: S.aint || "moderada", fc: parseInt(val("afc")) || null })); await loadAluno(); toast("Atividade registrada! +10 pontos"); return keep() }
+    case "addativ": { if (!D.aluno) return; const m = parseInt(val("am")); if (!(m > 0)) return toast("Informe os minutos."); await run(sb.from("atividades").insert({ aluno_id: D.aluno.id, tipo: val("at"), minutos: m, data: val("ad2") || hoje(), intensidade: S.aint || "moderada", fc: parseInt(val("afc")) || null })); await loadAluno(); S.atOpen = 0; toast("Atividade registrada! +10 pontos"); return keep() }
     case "humor": await run(sb.from("humor").delete().eq("aluno_id", D.aluno.id).eq("data", hoje())); await run(sb.from("humor").insert({ aluno_id: D.aluno.id, data: hoje(), nivel: +d.n })); await loadAluno(); toast("Obrigado por contar!"); return keep();
     case "setmeta": { const v = parseFloat(val("mv").replace(",", ".")); if (!(v > 0) || !val("mp")) return toast("Informe o valor e o prazo."); const id = S.role === "aluno" ? D.aluno.id : S.sel; await run(sb.from("metas").delete().eq("aluno_id", id)); await run(sb.from("metas").insert({ aluno_id: id, tipo: val("mt2"), alvo: v, prazo: val("mp") })); if (S.role === "aluno") await loadAluno(); else await loadPro(); toast("Meta definida"); return keep() }
     case "delmeta": await run(sb.from("metas").delete().eq("id", d.id)); if (S.role === "aluno") await loadAluno(); else await loadPro(); return keep();
