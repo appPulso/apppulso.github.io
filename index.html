@@ -1234,7 +1234,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.25-02";
+const VERSAO = "2026.12.29-01";
 // ---------- 2026.12.22-01: plataforma (navegador, app Android da Play, app instalado no iPhone) ----------
 // Um lugar só para as diferenças entre plataformas. Quem usa pelo navegador não vê mudança nenhuma.
 const PLAT = (() => { let twa = false, ios = false, iosApp = false, androidPwa = false, nativoIOS = false; try {
@@ -1256,12 +1256,14 @@ function LS_PLAT_OFF() { try { return localStorage.getItem("tk_plat_off") === "1
 try { document.documentElement.dataset.plat = PLAT.tipo } catch (e) { }
 // iPhone com o app instalado: pede para o sistema não liberar o espaço do app quando o disco enche
 try { if (PLAT.iosApp && navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => { if (!p) navigator.storage.persist() }).catch(() => { }) } catch (e) { }
-if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !navigator.serviceWorker.controller) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
+// 2026.12.29-01: telas abertas por link (criar senha, convite): não recarregar no meio, senão o link se perde
+function linkAberto() { try { return !!(S.recov || ["convA", "senha", "convite", "teste", "auth", "instalar"].includes(S.view) || /[?&](i|acesso|convite|teste)=|type=recovery|access_token/.test(location.search + location.hash)) } catch (e) { return true } }
+if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { const up = () => r.update().catch(() => { }); document.addEventListener("visibilitychange", () => { if (!document.hidden) up() }); setInterval(up, 30 * 60e3) }).catch(() => {}); let recarregou = false; const swTinha = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener("controllerchange", () => { if (recarregou || !swTinha || !navigator.serviceWorker.controller || linkAberto()) return; recarregou = true; const el = document.activeElement; if (!el || !/INPUT|TEXTAREA/.test(el.tagName)) location.reload() }) }
 
 // ---------- versão nova publicada: atualiza o app aberto ----------
 const verAtual = { tag: null };
 async function verTag() { try { const r = await fetch(location.pathname + "?v=" + Date.now(), { method: "HEAD", cache: "no-store" }); return r.ok ? (r.headers.get("etag") || r.headers.get("last-modified") || null) : null } catch (e) { return null } }
-function verPodeRecarregar() { const el = document.activeElement; return !(el && /INPUT|TEXTAREA|SELECT/.test(el.tagName)) && !S.stc && !S.rec && !["treino", "fbk", "celeb", "storyed"].includes(S.view) && !(typeof runGet === "function" && runGet() && S.view === "treino") }
+function verPodeRecarregar() { const el = document.activeElement; return !(el && /INPUT|TEXTAREA|SELECT/.test(el.tagName)) && !linkAberto() && !S.stc && !S.rec && !["treino", "fbk", "celeb", "storyed"].includes(S.view) && !(typeof runGet === "function" && runGet() && S.view === "treino") }
 async function verChecar() { if (!/^https?:/.test(location.protocol)) return; const t = await verTag(); if (!t) return; if (!verAtual.tag) { verAtual.tag = t; return } if (t === verAtual.tag) return;
   if (verPodeRecarregar()) { location.reload(); return } verAtual.pend = true; if (!$("#verbar")) { const b = document.createElement("button"); b.id = "verbar"; b.textContent = "✨ Nova versão do app. Toque para atualizar"; b.onclick = () => location.reload(); document.body.appendChild(b) } }
 setTimeout(verChecar, 4000); document.addEventListener("visibilitychange", () => { if (!document.hidden) verChecar() }); setInterval(() => { if (!document.hidden) verChecar() }, 15 * 60e3);
@@ -5619,10 +5621,11 @@ function vAuthWa() { const wa = LS.g("tk_wa") || "";
 function vEsqWa() { const pw = LS.g("tk_pwa"), pn = (LS.g("tk_pnm") || "").split(" ")[0], t = `Oi${pn ? " " + pn : ""}, esqueci minha senha do app 🙈 Pode me mandar um link novo?`;
   return `<button class="back" data-a="authmode" data-m="wa">‹ Voltar</button><h1>Esqueci minha senha</h1><p class="sub">Sem e-mail: seu personal manda um link novo pelo WhatsApp e você cria outra senha em segundos.</p>${pw ? `<a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/${waNum(pw)}?text=${encodeURIComponent(t)}">💬 Pedir link novo${pn ? " a " + esc(pn) : ""}</a><p class="sub center" style="font-size:12px;margin-top:8px">A mensagem já vai pronta.</p>` : `<div class="card"><p class="sub" style="margin:0">Mande uma mensagem para o seu personal pedindo um <b>link novo de acesso</b>. Ele gera no app dele, em Alunos › seu nome › Acesso.</p></div>`}<button class="lnk" style="display:block;margin:18px auto 0;font-size:13px;color:var(--mute)" data-a="authmode" data-m="forgot">Minha conta antiga é com e-mail</button>` }
 function vConvA() {
-  if (S.cvi === undefined) { S.cvi = null; sb.rpc("aluno_convite_info", { p_token: LS.g("tk_conv") || "" }).then(r => { S.cvi = r.data || false; keep() }).catch(() => { S.cvi = false; keep() }) }
+  if (S.cvi === undefined) { S.cvi = null; const pr = sb.rpc("aluno_convite_info", { p_token: LS.g("tk_conv") || "" }), lim = new Promise(ok => setTimeout(() => ok("lento"), 12e3)); Promise.race([pr, lim]).then(r => { if (r === "lento") { if (S.cvi === null) { S.cvi = "lento"; if (S.view === "convA") keep() } return } if (r && r.error) { S.cvi = "lento"; return keep() } S.cvi = r.data || false; if (!S.cvi) LS.d("tk_conv_t"); keep() }).catch(() => { S.cvi = "lento"; keep() }) }
   const c = S.cvi, top = `<div style="height:12px"></div>`;
   if (S.cvOk) return top + `<div style="text-align:center"><div style="font-size:54px">✅</div><h1 style="margin:6px 0 4px">Pronto${c && c.aluno ? ", " + esc(c.aluno) : ""}!</h1><p class="sub">Seu acesso está criado. Para entrar das próximas vezes:</p></div><div class="card"><div class="kv"><span>Seu WhatsApp</span><b>${esc(S.cvOk.wa ? fmtWa(S.cvOk.wa) : "o seu número")}</b></div><div class="kv"><span>Sua senha</span><b>os 6 números que você criou</b></div></div>${instalado() ? "" : `<button class="btn" data-a="instinfo">📲 Instalar o app na tela do celular</button>`}<button class="btn${instalado() ? "" : " alt"}" style="margin-top:8px" data-a="convok">Ver meu treino agora</button><p class="sub center" style="font-size:12px;margin-top:10px">Esqueceu a senha? É só pedir um link novo ao seu personal.</p>`;
   if (c === null) return top + `<p class="sub center">Abrindo seu convite…</p>`;
+  if (c === "lento") return top + `<h1>Não consegui abrir agora</h1><p class="sub">A internet pode estar fraca. Confira a conexão e tente de novo. Seu link continua valendo.</p><button class="btn" data-a="cvire">Tentar de novo</button><button class="btn alt" data-a="convlogin">Já tenho acesso · Entrar</button>`;
   if (!c) return top + `<h1>Link indisponível</h1><p class="sub">Este link venceu ou já foi usado. Peça um novo ao seu personal, ou entre se você já criou sua senha.</p><button class="btn" data-a="convlogin">Já tenho acesso · Entrar</button>`;
   const st2 = !!S.cvp;
   return top + `<div style="text-align:center">${avatar(c.personal || "P", c.foto || null, "width:72px;height:72px;font-size:28px;margin:0 auto")}<h1 style="margin:12px 0 4px">Oi, ${esc(c.aluno)}! 👋</h1><p class="sub">${c.novo === false ? "Crie uma senha nova de <b>6 números</b> para entrar no app." : `<b>${esc(c.personal)}</b> preparou seu app de treino. Crie uma senha de <b>6 números</b> para entrar.`}</p></div>
@@ -8934,7 +8937,9 @@ function startRun(t) {
 // ---------- tela de instalar (antes do login) ----------
 const celular = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent) || isIOS();
 const navInterno = () => /FBAN|FBAV|Instagram|WhatsApp|Line\/|Messenger|TikTok|Snapchat/i.test(navigator.userAgent);
-function querInstalar() { try { if (instalado() || !celular()) return false; const t = +(LS.g("tk_instok") || 0); return !(t && Date.now() - t < 7 * 864e5) } catch (_) { return false } }
+// 2026.12.29-01: link de senha aberto há pouco neste aparelho (vale 2 h para a tela voltar sozinha)
+function convPend() { try { const t = +(LS.g("tk_conv_t") || 0); return !!LS.g("tk_conv") && t > 0 && Date.now() - t < 2 * 36e5 } catch (_) { return false } }
+function querInstalar() { try { if (instalado() || !celular() || convPend() || LS.g("tk_last")) return false; const t = +(LS.g("tk_instok") || 0); return !(t && Date.now() - t < 7 * 864e5) } catch (_) { return false } }
 const SHARE_SVG = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="vertical-align:-3px"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 function vInstalar() {
   const ios = isIOS(), pul = `<button class="lnk" data-a="instpular" style="display:block;margin:16px auto 0">Continuar no navegador</button>`;
@@ -9139,13 +9144,13 @@ async function A(act, t) { if (S.wag) pingTreino();
     }
     case "sharemsg": { const tx = ($("#accmsg") || {}).innerText || ""; try { await navigator.share({ text: tx }) } catch (e) { } return }
     case "saverec": { const t = val("arec").trim().slice(0, 500) || null; D.me = await run(sb.from("personals").update({ recado: t }).eq("id", D.me.id).select().single()); toast(t ? "✓ Recado publicado" : "✓ Recado removido"); return keep() }
-    case "convlogin": { S.role = "aluno"; S.auth = "wa"; return go("auth") }
+    case "convlogin": { LS.d("tk_conv_t"); S.role = "aluno"; S.auth = "wa"; return go("auth") }
     case "convpinx": S.cvp = null; return keep();
     case "convpin": { const p = val("pin").replace(/\D/g, ""); if (p.length !== 6) return toast("Digite 6 números."); if (!S.cvp) { if (pinFacil(p)) { $("#pin").value = ""; return toast("Essa senha é fácil de adivinhar. Escolha outra.") } S.cvp = p; keep(); setTimeout(() => { const e = $("#pin"); if (e) e.focus() }, 60); return }
       if (p !== S.cvp) { S.cvp = null; keep(); return toast("As senhas não bateram. Crie de novo.") }
       const b = $("#authf button[type=submit]"); if (b) { b.disabled = true; b.textContent = "Criando…" }
       const r = await acessoFn({ acao: "definir", token: LS.g("tk_conv") || "", pin: p }); if (r.erro) { S.cvp = null; keep(); return toast(r.erro) }
-      LS.d("tk_conv"); LS.d("tk_claim"); if (r.wa) LS.s("tk_wa", String(r.wa).replace(/\D/g, ""));
+      LS.d("tk_conv"); LS.d("tk_conv_t"); LS.d("tk_claim"); if (r.wa) LS.s("tk_wa", String(r.wa).replace(/\D/g, ""));
       const z = await sb.auth.signInWithPassword({ email: r.email, password: r.senha }); S.cvp = null;
       if (z.error) { S.role = "aluno"; S.auth = "wa"; go("auth"); return toast("Senha criada ✓ Agora entre com seu WhatsApp e a senha.") }
       S.role = "aluno"; S.cvOk = { wa: r.wa || "" }; return keep() }
@@ -9768,6 +9773,7 @@ async function A(act, t) { if (S.wag) pingTreino();
     case "tiusar": { const e = S.w[+d.i], sg = e && alR() && sugInt(alR().id, e); if (!sg) return; if (sg.c) e.c = sg.c; if (sg.r) e.rf = sg.r; runSave(); return keep() }
     case "instpular": LS.s("tk_instok", String(Date.now())); return bootLogin();
     case "cvre": S.cvInfo = undefined; return keep();
+    case "cvire": S.cvi = undefined; return keep();
     case "cvsair": S.cvCod = null; S.cvInfo = undefined; S.role = "aluno"; S.auth = "wa"; return go("auth");
     case "cvcriar": return cadWa(null, "Criar minha conta");
     case "cvpre": D.cvp = undefined; return keep();
@@ -10081,7 +10087,7 @@ async function A(act, t) { if (S.wag) pingTreino();
     case "mpcancel": mpPoll(false); S.mpc = null; return keep();
     case "copypix": try { await navigator.clipboard.writeText(D.pers.pix); toast("Chave Pix copiada") } catch (e) { toast("Copie manualmente: " + D.pers.pix) } return;
     case "savesenha": { if (S.role === "aluno" && D.aluno && D.aluno.pin_em && !S.recov) { const p = val("sn1").replace(/\D/g, ""), q = val("sn2").replace(/\D/g, ""); if (p.length !== 6) return toast("A senha tem 6 números."); if (pinFacil(p)) return toast("Essa senha é fácil de adivinhar. Escolha outra."); if (p !== q) return toast("As senhas não bateram."); const { data: ss } = await sb.auth.getSession(); const r = await acessoFn({ acao: "trocar", pin: p }, ss.session && ss.session.access_token); if (r.erro) return toast(r.erro); toast("✓ Senha trocada"); return go("perfil") }
-      const p1 = val("sn1"), p2 = val("sn2"); if (p1.length < 6) return toast("Use pelo menos 6 caracteres"); if (p1 !== p2) return toast("As senhas não conferem"); const { error } = await sb.auth.updateUser({ password: p1 }); if (error) return toast("Não foi possível alterar a senha."); toast("Senha alterada ✓"); if (S.recov) { S.recov = false; try { history.replaceState(null, "", location.pathname + location.search) } catch (e) {} return entrar() } return go("perfil") }
+      const p1 = val("sn1"), p2 = val("sn2"); if (p1.length < 6) return toast("Use pelo menos 6 caracteres"); if (p1 !== p2) return toast("As senhas não conferem"); const { error } = await sb.auth.updateUser({ password: p1 }); if (error) return toast("Não foi possível alterar a senha."); toast("Senha alterada ✓"); try { sessionStorage.removeItem("tk_recov") } catch (e) { } if (S.recov) { S.recov = false; try { history.replaceState(null, "", location.pathname + location.search) } catch (e) {} return entrar() } return go("perfil") }
     case "sendfb": {
       const AL = S.pres ? alunoById(S.pres.al) : D.aluno; if (!AL || !S.w) return go("inicio");
       if (S.fbEnv) return; S.fbEnv = true; try { const bt = t && t.closest ? t.closest("button") : null; if (bt) { bt.disabled = true; bt.textContent = "Salvando…" } } catch (_) { }
@@ -11017,12 +11023,14 @@ document.addEventListener("keydown", ev => { if (ev.key !== "Enter" || !ev.targe
   if (PUB) return vPubLoad().catch(() => go("pub"));
   if (PROD) return vProdLoad();
   let data; try { data = (await sb.auth.getSession()).data } catch (e) { data = { session: null } }
-  if (REC) { S.recov = true; return go("senha") }
+  if (REC) { try { sessionStorage.setItem("tk_recov", "1") } catch (e) { } S.recov = true; return go("senha") }
+  try { if (data.session && sessionStorage.getItem("tk_recov") === "1") { S.recov = true; return go("senha") } } catch (e) { }
   if (/error_code=|error=access_denied/.test(location.hash)) { const exp = /otp_expired|expired|invalid/i.test(decodeURIComponent(location.hash)); try { history.replaceState(null, "", location.pathname + location.search) } catch (e) { } if (!data || !data.session) { S.role = "aluno"; S.auth = "forgot"; S.fsent = null; go("auth"); return setTimeout(() => toast(exp ? "Esse link já foi usado ou venceu. Peça um novo aqui e use só o último e-mail." : "Não foi possível abrir o link. Peça um novo."), 400) } }
   await cachePrep(); // 2026.12.12-29: cache grande no IndexedDB → carrega antes (rápido; nada muda para cache no localStorage)
   if (!navigator.onLine && offlineBoot()) return;
   const q1 = new URLSearchParams(location.search);
-  if (q1.get("i")) { const tk = String(q1.get("i")).replace(/[^a-f0-9]/gi, "").slice(0, 80); history.replaceState(null, "", location.pathname); if (tk.length >= 40) { LS.s("tk_conv", tk); if (!data.session) { S.role = "aluno"; return go("convA") } } }
+  if (q1.get("i")) { const tk = String(q1.get("i")).replace(/[^a-f0-9]/gi, "").slice(0, 80); history.replaceState(null, "", location.pathname); if (tk.length >= 40) { LS.s("tk_conv", tk); LS.s("tk_conv_t", String(Date.now())); if (!data.session) { S.role = "aluno"; return go("convA") } } }
+  if (!data.session && convPend()) { S.role = "aluno"; return go("convA") }
   if (q1.get("acesso") && !data.session) { S.role = "aluno"; S.auth = "signup"; S.preCd = q1.get("acesso"); S.preEm = q1.get("e") || ""; LS.s("tk_claim", S.preCd); history.replaceState(null, "", location.pathname); return go("auth") }
   if (q1.get("teste")) { const cc = String(q1.get("teste")).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12); history.replaceState(null, "", location.pathname); if (!data.session && cc) { S.cvCod = cc; return go("teste") } }
   if (q1.get("convite")) { const cc = String(q1.get("convite")).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12); history.replaceState(null, "", location.pathname); if (!data.session && cc) { S.cvCod = cc; return go("convite") } }
