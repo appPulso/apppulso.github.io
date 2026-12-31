@@ -1188,6 +1188,15 @@ html[data-t="light"] #app .nxrs,html[data-t="light"] .nxrp{background:rgba(0,0,0
 html[data-t="light"] .nxrp.on{background:color-mix(in srgb,var(--ac) 18%,transparent);color:var(--ac)}html[data-t="light"] .nxrj,html[data-t="light"] .nxlc button.nxnv:not([aria-pressed=true]) b{color:var(--ac)}html[data-t="light"] .nxre>div{background:rgba(0,0,0,.04)}html[data-t="light"] .nxdb{background:rgba(255,255,255,.97)}html[data-t="light"] .nxfb .btn.alt{background:#fff!important}
 html[data-t="light"] .nxlc button:not([aria-pressed=true]):not(.nxnv){background:rgba(0,0,0,.035)}html[data-t="light"] #app .nxlx .t small.cb{color:#c62a3a!important}html[data-t="light"] #app .nxlx .t small.cw,html[data-t="light"] #app .nxvr.vm .t small,html[data-t="light"] .nxtag{color:#a15c00!important}html[data-t="light"] #app .nxlx .t small.ck,html[data-t="light"] #app .nxvr.vn .t small{color:var(--ok)!important}html[data-t="light"] .nxlw:not(.r){color:#0f8f43}
 @media (prefers-reduced-motion:reduce){#nxsn{animation:none}}
+/* 2026.12.31-01 · montar treino automático */
+.agv{position:relative;overflow:hidden;width:40px!important}.agv img{width:100%;height:100%;object-fit:cover;display:block;background:#fff}.agv i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:11px;color:#fff;text-shadow:0 0 4px #000,0 0 8px #000}.agv:not(:has(img)) i{color:var(--ink);text-shadow:none}
+.agd{flex:none;padding:10px 8px 10px 4px!important;margin:0 -4px 0 -8px;font-size:22px!important;line-height:1;touch-action:none;-webkit-touch-callout:none}.agdrag{opacity:.7;outline:2px dashed var(--ac);outline-offset:-2px;border-radius:12px}
+#app .agm{all:unset;cursor:pointer;display:inline-block;font-size:12px;font-weight:700;line-height:1.2;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--wn) 20%,transparent);color:var(--wn)}
+#app .agn{all:unset;cursor:pointer;color:var(--mute);text-decoration:underline;text-underline-offset:3px;padding:7px 4px 7px 0;font:inherit;white-space:nowrap}
+.agk.on{background:var(--ac);border-color:var(--ac)}.agt{all:unset;cursor:pointer;color:var(--ac);font-weight:700;font-size:13.5px;padding:8px 0}
+.agb{margin:8px 0 6px;z-index:22;top:calc(8px + env(safe-area-inset-top))}
+html[data-vw="gerar"] #nxsn{bottom:calc(104px + env(safe-area-inset-bottom))}
+.agb .fsela button:first-child{background:#fff3!important}
 </style></head>
 <body>
 <header id="hd"><b>PULSO</b></header>
@@ -1234,7 +1243,7 @@ let D = { me: null, alunos: [], per: [], treinos: [], exec: [], leads: [], agend
 { const nc = new URLSearchParams(location.search).get("nutri"); if (nc) { try { localStorage.setItem("tk_nconv", nc.trim().toUpperCase()) } catch (e) { } } }
 const PUB = new URLSearchParams(location.search).get("c"), REF = new URLSearchParams(location.search).get("r");
 try { const t0 = localStorage.getItem("tk_t"), t = t0 || "dark"; if (!t0) S.temaAuto = true; if (t !== "auto") { S.tema = t; document.documentElement.dataset.t = t } } catch (_) { S.tema = "dark"; document.documentElement.dataset.t = "dark" }
-const VERSAO = "2026.12.29-01";
+const VERSAO = "2026.12.31-01";
 // ---------- 2026.12.22-01: plataforma (navegador, app Android da Play, app instalado no iPhone) ----------
 // Um lugar só para as diferenças entre plataformas. Quem usa pelo navegador não vê mudança nenhuma.
 const PLAT = (() => { let twa = false, ios = false, iosApp = false, androidPwa = false, nativoIOS = false; try {
@@ -1770,6 +1779,7 @@ function marcaApp() {
 }
 // ---------- novidades do app (escritas a cada atualização) ----------
 const NOVIDADES = [
+  { id: 148, d: "2026-12-31", p: "pro", t: "🧩 Montar treino automático melhor", x: "Toque na miniatura para ver o vídeo e arraste pela alça ≡ para mudar a ordem. Toque no método para trocar. Em Selecionar, marque vários para apagar, mudar o método ou juntar em bi-set, tri-set ou circuito." },
   { id: 147, d: "2026-12-25", p: "aluno", t: "🏋️ Peso e aparelho no treino", x: "Terminou as séries e esqueceu o peso? O app pergunta. Aparelho ocupado? Toque em Fazer depois. Não tem o aparelho? Avise seu personal ali mesmo." },
   { id: 146, d: "2026-12-25", p: "pro", t: "👥 Tela Alunos nova", x: "Todos os alunos aparecem primeiro. Sumidos, vencendo e rotina nova ficam nos filtros que deslizam de lado. Cobrar, Chamar e Lembrar já abrem o WhatsApp com a mensagem pronta." },
   { id: 145, d: "2026-12-25", p: "pro", t: "🔄 Trocar exercício em 2 toques", x: "O botão de trocar agora fica na linha do exercício, com parecidos, mais usados e mais prescritos. Em Trocar vários, o app sugere um novo para cada exercício. Errou? Toque em Desfazer." },
@@ -7447,16 +7457,19 @@ function genNovo(n, base) {
 }
 function genPrev() {
   let h = `<h2>Prévia</h2><p class="sub" style="margin:-4px 2px 10px">Ajuste séries e repetições nas setas. ⇄ troca por outro do mesmo grupo · 📚 escolhe da biblioteca.</p>`;
+  const ag = AG.on(); if (ag) h = h.replace("📚 escolhe da biblioteca.", "📚 escolhe da biblioteca · ≡ arrasta para mudar a ordem.");
   S.gen.forEach((t, i) => {
-    h += `<div class="card gnt"><div class="exh"><b>Treino ${rotL(t, i)} · ${esc(t.grupo)}</b><small class="sub" style="margin:0">⏱️ ≈ ${minFmt(tempoTreino(t.exercicios))}</small></div>`;
+    const sl = ag && S.gsl && S.gsl.t === i;
+    h += `<div class="card gnt"><div class="exh"><b>Treino ${rotL(t, i)} · ${esc(t.grupo)}</b><small class="sub" style="margin:0">⏱️ ≈ ${minFmt(tempoTreino(t.exercicios))}</small></div>${ag && t.exercicios.length > 1 && !sl ? `<button class="agt" data-a="gsel" data-t="${i}">Selecionar</button>` : ""}${ag ? AG.barra(i) : ""}`;
     t.exercicios.forEach((e, j) => {
       const cd = genTipo(e.n) === "cardio" || e.tp === "cardio";
-      h += `<div class="gnr"><div class="gnh"><span class="gnn">${esc(e.n)}${e.m && e.m !== "Normal" ? ` <small class="tag wn">${esc(e.m)}</small>` : ""}${!cd && +e.i ? `<small class="gdi">descanso ${+e.i}s</small>` : ""}</span><span class="gna"><button class="gnb" data-a="gtroca" data-t="${i}" data-e="${j}" aria-label="Trocar ${esc(e.n)} por outro do mesmo grupo">⇄</button><button class="gnb" data-a="gpick" data-t="${i}" data-e="${j}" aria-label="Escolher na biblioteca">📚</button><button class="gnb gx" data-a="gdel" data-t="${i}" data-e="${j}" aria-label="Remover ${esc(e.n)}">✕</button></span></div>`;
+      if (ag) h += `<div class="gnr" data-gi="${j}"${sl ? ` data-a="gslt" data-e="${j}" role="button" aria-pressed="${S.gsl.L.includes(j)}" style="cursor:pointer"` : ""}><div class="gnh">${AG.lado(i, j)}${sl ? `<span class="gnn">${esc(e.n)}<small class="gdi">${esc([sr(e), e.m && e.m !== "Normal" ? e.m : ""].filter(Boolean).join(" · "))}</small></span></div></div>` : AG.nome(e, i, j, cd) + `<span class="gna">${AG.mini(e.n)}`}`; if (sl) return;
+      h += `${ag ? "" : `<div class="gnr"><div class="gnh"><span class="gnn">${esc(e.n)}${e.m && e.m !== "Normal" ? ` <small class="tag wn">${esc(e.m)}</small>` : ""}${!cd && +e.i ? `<small class="gdi">descanso ${+e.i}s</small>` : ""}</span><span class="gna">`}<button class="gnb" data-a="gtroca" data-t="${i}" data-e="${j}" aria-label="Trocar ${esc(e.n)} por outro do mesmo grupo">⇄</button><button class="gnb" data-a="gpick" data-t="${i}" data-e="${j}" aria-label="Escolher na biblioteca">📚</button><button class="gnb gx" data-a="gdel" data-t="${i}" data-e="${j}" aria-label="Remover ${esc(e.n)}">✕</button></span></div>`;
       h += `<div class="gns">${cd ? "" : `<span class="gst"><small>Séries</small><button data-a="gstep" data-t="${i}" data-e="${j}" data-k="s" data-d="-1" aria-label="Menos séries">−</button><b>${esc(e.s)}</b><button data-a="gstep" data-t="${i}" data-e="${j}" data-k="s" data-d="1" aria-label="Mais séries">+</button></span>`}<span class="gst"><small>${cd ? "Tempo" : /s$/.test(String(e.r)) ? "Tempo" : "Reps"}</small><button data-a="gstep" data-t="${i}" data-e="${j}" data-k="r" data-d="-1" aria-label="Diminuir">−</button><b>${esc(e.r)}</b><button data-a="gstep" data-t="${i}" data-e="${j}" data-k="r" data-d="1" aria-label="Aumentar">+</button></span></div></div>`;
     });
     h += `<button class="lnk gadd" data-a="gpick" data-t="${i}" data-e="-1">＋ Adicionar exercício</button></div>`;
   });
-  return h + genPick();
+  return h + genPick() + (ag ? AG.vd() + (S.pm ? NX.pmSheet() : "") : "");
 }
 function genPick() {
   const p = S.gpk; if (!p || !S.gen) return "";
@@ -7471,11 +7484,11 @@ AX.gstep = d => {
   else { e.r = repStep(e.r, v); const m = String(e.r).match(/^(\d+)\s*min/); if (m) e.dur = +m[1]; const s = String(e.r).match(/^(\d+)s$/); if (s && e.tm != null) e.tm = +s[1] }
   return keep();
 };
-AX.gdel = d => { const t = S.gen[+d.t]; if (t.exercicios.length <= 1) return toast("O treino precisa de pelo menos 1 exercício"); t.exercicios.splice(+d.e, 1); return keep() };
+AX.gdel = d => { const t = S.gen[+d.t]; if (t.exercicios.length <= 1) return toast("O treino precisa de pelo menos 1 exercício"); const F = AG.foto(+d.t), n = t.exercicios[+d.e].n; t.exercicios.splice(+d.e, 1); if (!AG.on()) return keep(); AG.fix(t.exercicios); keep(); return AG.aviso(`<b>${esc(n)}</b> apagado`, F) };
 AX.gpick = d => { S.gpk = { t: +d.t, e: +d.e, q: "", g: null }; return keep() };
 AX.gpx = () => { S.gpk = null; return keep() };
 AX.gpg = d => { S.gpk.g = d.g; S.gpk.q = ""; return keep() };
-AX.gpok = d => { const p = S.gpk, t = S.gen[p.t]; if (p.e >= 0) { const old = t.exercicios[p.e]; t.exercicios[p.e] = genNovo(d.n, old) } else t.exercicios.push(genNovo(d.n)); S.gpk = null; toast(p.e >= 0 ? "Exercício trocado" : "Exercício adicionado"); return keep() };
+AX.gpok = d => { const p = S.gpk, t = S.gen[p.t]; if (p.e >= 0) { const old = t.exercicios[p.e]; const nv = genNovo(d.n, old); if (old.cj && nv.tp !== "cardio") nv.cj = old.cj; if (old.o && nv.tp !== "cardio" && old.m !== "Normal") nv.o = old.o; t.exercicios[p.e] = nv; if (AG.on()) AG.fix(t.exercicios, +old.i || 60) } else t.exercicios.push(genNovo(d.n)); S.gpk = null; toast(p.e >= 0 ? "Exercício trocado" : "Exercício adicionado"); return keep() };
 document.addEventListener("input", ev => { const t = ev.target; if (t && t.id === "gpq" && S.gpk) { S.gpk.q = t.value; clearTimeout(S.gpqT); S.gpqT = setTimeout(keep, 200) } });
 
 // ================= retenção: resumo do mês, gráfico, situação de cada aluno, mensagem para vários =================
@@ -9207,9 +9220,9 @@ async function A(act, t) { if (S.wag) pingTreino();
     case "xqadd": { const q = val("xqn"); if (!q) return toast("Digite a pergunta"); const L = [...anamExtras(), q]; D.me = await run(sb.from("personals").update({ anam_extra: L }).eq("id", D.me.id).select().single()); toast("Pergunta adicionada"); return keep() }
     case "xqdel": { const L = anamExtras().filter((_, i) => i !== +d.i); D.me = await run(sb.from("personals").update({ anam_extra: L }).eq("id", D.me.id).select().single()); return keep() }
     case "xqsug": { const L = [...anamExtras(), d.q]; D.me = await run(sb.from("personals").update({ anam_extra: L }).eq("id", D.me.id).select().single()); return keep() }
-    case "gset": S.g = Object.assign(S.g || {}, { [d.k]: d.v }); S.gen = null; return keep();
-    case "gerar": S.gen = gerarTreinos(S.g); S.gpk = null; return keep();
-    case "gtroca": { const t = S.gen[+d.t], e = t.exercicios[+d.e], grp = Object.keys(LIB).find(k => LIB[k].includes(e.n)) || "Peito", usados = S.gen.flatMap(x => x.exercicios.map(y => y.n)), nv = escolher(grp, 1, S.g.niv, usados)[0]; if (!nv) return toast("Sem outra opção nesse grupo"); e.n = nv; return keep() }
+    case "gset": S.gsl = S.pm = null; S.g = Object.assign(S.g || {}, { [d.k]: d.v }); S.gen = null; return keep();
+    case "gerar": S.gsl = S.pm = null; S.gen = gerarTreinos(S.g); S.gpk = null; return keep();
+    case "gtroca": { const t = S.gen[+d.t], e = t.exercicios[+d.e], grp = Object.keys(LIB).find(k => LIB[k].includes(e.n)) || "Peito", usados = S.gen.flatMap(x => x.exercicios.map(y => y.n)), nv = escolher(grp, 1, S.g.niv, usados)[0]; if (!nv) return toast("Sem outra opção nesse grupo"); const F = AG.foto(+d.t), de = e.n; e.n = nv; keep(); if (AG.on()) AG.aviso(`${esc(de)} → <b>${esc(nv)}</b>`, F, 5000); return }
     case "gsave": { const a = alunoById(S.sel), p = perDe(a); if (!p || d.n) { const g = S.g || {}, per = await msNovaRotina(a, S.gproto || `Rotina ${g.div} · ${g.obj}`, S.gen, !!p); if (!per) return; if (g.niv) await sb.from("periodizacoes").update({ nivel: g.niv, objetivo: g.obj }).eq("id", per.id); S.gen = null; S.gproto = null; await loadPro(); S.selPer = per.id; S.inRot = true; toast("Rotina criada ✓" + (p ? " · a anterior foi arquivada" : "")); return go("rotina") } const base = treinosDe(a).length; await run(sb.from("treinos").insert(S.gen.map((t, i) => ({ aluno_id: a.id, periodizacao_id: p.id, ordem: base + i, grupo: t.grupo, orientacoes: t.orientacoes, exercicios: t.exercicios })))); S.gen = null; await loadPro(); toast(`${base ? "Treinos adicionados" : "Treinos criados"} ✓`); return go("detalhe") }
     case "calcdob": { const r = calcDobras(); if (!r) return toast("Preencha as 3 dobras do protocolo (ou as 7), o sexo e a idade."); $("#ag").value = String(r.g).replace(".", ","); $("#dobres").innerHTML = `<b>${String(r.g).replace(".", ",")}% de gordura</b> · ${r.prot}${r.mg != null ? ` · Massa gorda ${r.mg} kg · Massa magra ${r.mm} kg` : ""}`; return }
     case "editaval": { const x = D.aval.find(v => v.id === d.id); if (!x) return; S.avEdit = x.id; if (av3On()) { S.sel = x.aluno_id; S.avNovo = 0; S.avStep = 1; return go("novaaval") } S.avt = "med"; keep(); setTimeout(() => { avLimpa(); avPreenche(x); const f = document.getElementById("avform"); if (f) f.scrollIntoView({ behavior: "smooth", block: "start" }) }, 60); return }
@@ -10716,7 +10729,8 @@ NX.th = n => { const g = gifId(n), y = g ? null : (YTD[n] || ytId(vurl(n) || "")
 NX.antes = () => {
   if (S.ft !== NX.ft) { NX.ft = S.ft; S.tq = S.aj = S.ajd = S.ren = S.pm = null }
   if (fPend && S.view !== "fichat") fGrava(fPend); // saiu da ficha: manda na hora o que faltava
-  if (S.view !== "fichat") { S.tq = S.aj = S.ajd = S.ren = S.pm = null } else if (S.fpk || S.fps) { S.tq = S.aj = S.ajd = null }
+  if (S.view !== "gerar") S.gsl = S.gvd = null;
+  if (S.view !== "fichat") { S.tq = S.aj = S.ajd = S.ren = null; if (S.view !== "gerar") S.pm = null } else if (S.fpk || S.fps) { S.tq = S.aj = S.ajd = null }
   if (S.view !== "treino") S.wq = S.wav = null;
   if (S.view !== "rotina") S.nvt = null;
   if (!["proxrot", "rotina", "fichat"].includes(S.view)) S.fila = null;
@@ -10724,7 +10738,7 @@ NX.antes = () => {
   const H = document.documentElement.classList; H.toggle("nxaj", S.view === "fichat" && S.aj != null); H.toggle("nxfila", S.view === "proxrot" && !!S.fila);
 };
 // botão voltar do Android: fecha a folha aberta em vez de sair da tela
-NX.fecha = () => { const k = ["pm", "tq", "wav", "wq", "nvt", "aj", "ren"].find(x => S[x] != null); if (!k) return false; if (k === "wq") { AX.wqx(); return true } S[k] = null; keep(); return true };
+NX.fecha = () => { const k = ["gvd", "pm", "tq", "wav", "wq", "nvt", "aj", "ren", "gsl"].find(x => S[x] != null); if (!k) return false; if (k === "wq") { AX.wqx(); return true } S[k] = null; keep(); return true };
 
 // ---------- aviso com Desfazer ----------
 NX.snack = (L, ms) => { const to = document.getElementById("toast"); if (to) to.className = ""; let b = document.getElementById("nxsn"); if (!b) { b = document.createElement("div"); b.id = "nxsn"; b.setAttribute("role", "status"); document.body.appendChild(b) } NX.sF = [];
@@ -10812,6 +10826,7 @@ AX.pmx = () => { S.pm = null; return keep() };
 AX.pmt = d => { if (S.pm) S.pm.tab = d.v; keep(); NX.topo() };
 AX.pmok = d => {
   const q = S.pm; if (!q) return; const P = d.p != null && d.p !== "" ? presetsAll()[+d.p] : null, m = P ? P.m || "Normal" : d.m, o = P ? P.o || "" : NX.metO(m), nj = NX.dupla(m), v = Object.assign({ m, o }, P ? { s: P.s, r: P.r, i: P.i } : {}), nome = P ? P.nome : m === "Normal" ? "Sem método" : m; S.pm = null;
+  if (q.de === "gen") return AG.met(q, P, m, o, nj, nome);
   if (q.de === "add") { S.adp = Object.assign({}, NX.pre(), v); S.ade = false; return keep() }
   if (q.de === "ren") {
     const L = S.ren.L, alvo = q.k != null ? [q.k] : L.map((x, k) => x.on ? k : -1).filter(k => k >= 0), viz = (x, y) => L[x] && L[y] && L[y].i === L[x].i + 1;
@@ -10825,8 +10840,8 @@ AX.pmok = d => {
   else { NX.solta(ex, i); const e = ex[i]; Object.assign(e, P ? { s: P.s, r: P.r, i: P.i } : {}, { m }); if (o) e.o = o; else if (m === "Normal") delete e.o }
   fSave(); keep(); NX.snack([{ t: `<b>${esc(nome)}</b> em ${esc(ex[i].n)} ✓`, b: [["Desfazer", async () => { await NX.volta(F); S.aj = aj0; keep() }]] }], 6000) };
 NX.pmSheet = () => {
-  const q = S.pm; if (!q) return ""; const L = S.ren ? S.ren.L : [], t = NX.tr(S.ft), quem = q.de === "add" ? "Para os próximos que você adicionar" : q.de === "ren" ? (q.k != null && L[q.k] ? `Para ${esc(L[q.k].on ? L[q.k].para : L[q.k].de)}` : `Para os ${L.filter(x => x.on).length} marcados`) : `Para ${esc((((t || {}).exercicios || [])[S.aj] || {}).n || "")}`;
-  const op = (b, s, ds) => `<button class="nxop nxpm" data-a="pmok" ${ds}><span><b>${b}</b>${s ? `<small>${s}</small>` : ""}</span><em>Usar</em></button>`, dois = (q.k == null && q.de === "ren") || q.de === "add";
+  const q = S.pm; if (!q) return ""; const L = S.ren ? S.ren.L : [], t = NX.tr(S.ft), quem = q.de === "gen" ? AG.quem(q) : q.de === "add" ? "Para os próximos que você adicionar" : q.de === "ren" ? (q.k != null && L[q.k] ? `Para ${esc(L[q.k].on ? L[q.k].para : L[q.k].de)}` : `Para os ${L.filter(x => x.on).length} marcados`) : `Para ${esc((((t || {}).exercicios || [])[S.aj] || {}).n || "")}`;
+  const op = (b, s, ds) => `<button class="nxop nxpm" data-a="pmok" ${ds}><span><b>${b}</b>${s ? `<small>${s}</small>` : ""}</span><em>Usar</em></button>`, dois = (q.k == null && ["ren", "gen"].includes(q.de)) || q.de === "add";
   const c = q.tab === "p" ? presetsAll().map((p, k) => op(esc(p.nome) + (p.meu ? ` <i class="nxtg">seu</i>` : ""), esc([p.i ? `descanso ${p.i}s` : "sem descanso", p.o].filter(Boolean).join(". ")), `data-p="${k}"`)) : NX.MET.filter(m => METODOS.includes(m)).map(m => op(m === "Normal" ? "Sem método" : m + (NX.dupla(m) ? ` <i class="nxtg">${dois ? `junta de ${NX.dupla(m)} em ${NX.dupla(m)}` : `${NX.dupla(m)} seguidos`}</i>` : ""), m === "Normal" ? "Séries normais" : esc((METINFO[m] || {}).o || ""), `data-m="${esc(m)}"`));
   return `<div class="sheetbg nxpmb" data-a="pmx"><div class="sheet nxsh" data-a="noop" role="dialog" aria-modal="true" aria-label="Pré-set ou método"><div class="nxh"><span><b>Pré-set ou método</b><small>${quem}</small></span><button class="x" data-a="pmx" aria-label="Fechar">×</button></div><div class="nxab nxab2" role="tablist">${[["p", "Pré-sets"], ["m", "Métodos avançados"]].map(x => `<button role="tab" data-a="pmt" data-v="${x[0]}" aria-pressed="${q.tab === x[0]}">${x[1]}</button>`).join("")}</div><div class="nxl">${c.join("")}</div></div></div>`;
 };
@@ -11014,6 +11029,63 @@ document.addEventListener("change", ev => { const x = ev.target, d = x && x.data
 document.addEventListener("keydown", ev => { if (ev.key !== "Enter" || !ev.target.dataset) return; const x = ev.target; if (x.dataset.ajk || x.dataset.adk || x.id === "tqq" || x.id === "mtq") { ev.preventDefault(); x.blur(); if (x.id === "nxajd") { S.ajd = null; keep() } } else if (x.id === "wqv") { ev.preventDefault(); A("wqok", { dataset: {} }).catch(er => console.error(er)) } });
 // marcou a última série e não colocou o peso: pergunta depois que a série já foi salva
 { const A0 = A; A = async function (act, t) { const r = await A0(act, t); if ((act === "set" || act === "exok") && t && t.dataset) try { NX.pesoVe(+t.dataset.i) } catch (er) { console.error(er) } return r } }
+
+// =====================================================================
+// 2026.12.31-01 · montar treino automático: ver o vídeo, arrastar, mudar o método e selecionar vários
+// Desligar neste aparelho: localStorage.setItem("tk_ag_off", "1")
+// =====================================================================
+const AG = { on: () => LS.g("tk_ag_off") !== "1", MUL: ["Bi-set", "Tri-set", "Circuito"] };
+AG.ex = i => ((S.gen || [])[i] || {}).exercicios || [];
+AG.cd = e => genTipo(e.n) === "cardio" || e.tp === "cardio";
+// miniatura leve (não baixa vídeo só para mostrar a lista)
+AG.th = n => { const g = gifId(n), y = g ? null : (YTD[n] || ytId(vurl(n) || "")); return g ? `<img src="${GIFB + g}/0.jpg" alt="" loading="lazy">` : y ? `<img src="https://img.youtube.com/vi/${y}/default.jpg" alt="" loading="lazy">` : "" };
+// bi-set/tri-set: descanso só no último; quem saiu do conjunto volta a ter descanso
+AG.fix = (ex, ds) => { cjNorm(ex); ex.forEach((e, i) => { const c = cjInfo(ex, i); if (c) { if (c.pos === 0) { const R = ex.slice(c.ini, c.fim + 1), d = R.map(x => +x.i).filter(Boolean).pop() || ds || 60; R.forEach((x, k) => x.i = k < R.length - 1 ? "" : d) } } else if (e.i === "" || e.i == null) e.i = ds || 60 }); return ex };
+// quem foi arrastado para fora do conjunto sai; os que continuam vizinhos seguem juntos
+AG.maior = ex => { const R = {}; ex.forEach((e, i) => { if (!e.cj) return; const L = R[e.cj] = R[e.cj] || []; if (i && ex[i - 1].cj === e.cj) L[L.length - 1].push(e); else L.push([e]) }); Object.values(R).forEach(L => { if (L.length < 2) return; const m = L.slice().sort((x, y) => y.length - x.length)[0]; L.forEach(r => { if (r !== m) r.forEach(e => { delete e.cj; if (AG.MUL.includes(e.m)) e.m = "Normal" }) }) }); return ex };
+AG.foto = i => ({ i, x: JSON.stringify(AG.ex(i)), g: S.gen });
+AG.volta = F => { if (S.gen !== F.g || !S.gen[F.i]) return; S.gen[F.i].exercicios = JSON.parse(F.x); S.gsl = null; keep(); toast("Desfeito ✓") };
+AG.aviso = (t, F, ms) => NX.snack([{ t, b: [["Desfazer", () => AG.volta(F)]] }], ms || 7000);
+// vídeo
+AX.gvd = d => { S.gvd = d.n; return keep() };
+AX.gvdx = () => { S.gvd = null; return keep() };
+AG.vd = () => S.gvd ? `<div class="sheetbg" data-a="gvdx"><div class="sheet ft" data-a="noop" role="dialog" aria-modal="true" aria-label="Vídeo de ${esc(S.gvd)}"><div class="exh" style="margin-bottom:6px"><b style="font-size:19px">${esc(S.gvd)}</b><button class="x" data-a="gvdx" aria-label="Fechar">×</button></div>${ftDemo(S.gvd)}</div></div>` : "";
+// método de um exercício (toque na etiqueta) ou dos marcados
+AX.gmet = d => { S.pm = { de: "gen", t: +d.t, k: d.e == null ? null : +d.e, tab: d.m ? "m" : "p" }; return keep() };
+AG.quem = q => q.k != null ? `Para ${esc((AG.ex(q.t)[q.k] || {}).n || "")}` : `Para os ${((S.gsl || {}).L || []).length} marcados`;
+AG.met = (q, P, m, o, nj, nome) => {
+  const ex = AG.ex(q.t), F = AG.foto(q.t); let L = (q.k != null ? [q.k] : [...((S.gsl || {}).L || [])]).filter(i => ex[i] && !AG.cd(ex[i])).sort((a, b) => a - b); if (!L.length) { keep(); return toast("Cardio não tem método") }
+  if (nj && q.k != null) { let a = q.k; const v = []; for (let k = a; k < ex.length && v.length < nj && !AG.cd(ex[k]); k++) v.push(k); while (v.length < nj && a > 0 && !AG.cd(ex[a - 1])) v.unshift(--a); L = v }
+  if (nj && L.length < nj) { keep(); return toast(`Marque ${nj} exercícios para o ${m}`) }
+  const alvo = L.map(i => ex[i]); alvo.forEach(e => NX.solta(ex, ex.indexOf(e)));
+  const poe = e => { if (P) { e.s = P.s; if (genTipo(e.n) === "carga") e.r = P.r; if (P.i) e.i = P.i } e.m = m; if (o) e.o = o; else delete e.o };
+  if (nj) AG.junta(q.t, alvo, nj, poe); else alvo.forEach(poe);
+  AG.fix(AG.ex(q.t)); S.gsl = null; keep(); AG.aviso(`<b>${esc(nome)}</b> em ${alvo.length === 1 ? esc(alvo[0].n) : NX.s(alvo.length, "exercício", "exercícios")} ✓`, F) };
+// junta os escolhidos um embaixo do outro, no lugar do primeiro, em grupos de n
+AG.junta = (t, alvo, n, poe) => { const T = S.gen[t], ex = T.exercicios, at = ex.indexOf(alvo[0]), antes = ex.slice(0, at).filter(e => !alvo.includes(e)), dep = ex.slice(at).filter(e => !alvo.includes(e)), z = Date.now().toString(36);
+  for (let k = 0; k + n <= alvo.length; k += n) alvo.slice(k, k + n).forEach(e => { if (poe) poe(e); else { delete e.o; e.m = "Normal" } e.cj = "cj" + k + z }); T.exercicios = [...antes, ...alvo, ...dep] };
+// selecionar vários
+AX.gsel = d => { S.gsl = S.gsl && S.gsl.t === +d.t ? null : { t: +d.t, L: [] }; NX.snX(); return keep() };
+AX.gslt = d => { if (!S.gsl) return; const e = +d.e, L = S.gsl.L; S.gsl.L = L.includes(e) ? L.filter(x => x !== e) : [...L, e]; return keep() };
+AX.gscj = () => { const q = S.gsl, ex = AG.ex(q.t), F = AG.foto(q.t), alvo = [...q.L].sort((a, b) => a - b).map(i => ex[i]).filter(e => e && !AG.cd(e)); if (alvo.length < 2) return toast("Marque 2 ou mais exercícios de força"); alvo.forEach(e => NX.solta(ex, ex.indexOf(e))); AG.junta(q.t, alvo, alvo.length); AG.fix(AG.ex(q.t)); S.gsl = null; keep(); AG.aviso(`<b>${cjNome(alvo.length)}</b> criado. Descanso só depois do último.`, F) };
+AX.gssep = () => { const q = S.gsl, ex = AG.ex(q.t), F = AG.foto(q.t), ids = new Set(q.L.map(i => ex[i] && ex[i].cj).filter(Boolean)); ex.forEach(e => { if (ids.has(e.cj)) { delete e.cj; if (AG.MUL.includes(e.m)) { e.m = "Normal"; delete e.o } } }); AG.fix(ex); S.gsl = null; keep(); AG.aviso("Exercícios separados ✓", F) };
+AX.gsdel = () => { const q = S.gsl, T = S.gen[q.t], n = q.L.length, F = AG.foto(q.t); if (n >= T.exercicios.length) return toast("O treino precisa de pelo menos 1 exercício"); T.exercicios = AG.fix(T.exercicios.filter((_, i) => !q.L.includes(i))); S.gsl = null; keep(); AG.aviso(`<b>${NX.s(n, "exercício apagado", "exercícios apagados")}</b>`, F, 10000) };
+AG.barra = i => { const q = S.gsl; if (!q || q.t !== i) return ""; const n = q.L.length, ex = AG.ex(i), tem = q.L.some(k => ex[k] && ex[k].cj);
+  return `<div class="fsel fsel2 agb"><div class="exh" style="width:100%"><b>${n ? NX.s(n, "selecionado", "selecionados") : "Toque para marcar"}</b><button data-a="gsel" data-t="${i}" aria-label="Fechar seleção">✕</button></div>${n ? `<div class="fsela">${n > 1 ? `<button data-a="gscj">🔗 ${n < 4 ? "Juntar em " : ""}${cjNome(n)}</button>` : ""}<button data-a="gmet" data-t="${i}">Método</button>${tem ? `<button data-a="gssep">✂ Separar</button>` : ""}<button data-a="gsdel">🗑 Apagar</button></div>` : ""}</div>` };
+// linha do exercício: mesmo desenho, com alça de arrastar, etiqueta de método que abre e miniatura
+AG.nome = (e, i, j, cd) => { const c = cjInfo(AG.ex(i), j), m = e.m && e.m !== "Normal" ? e.m : ""; return `<span class="gnn">${esc(e.n)}${cd ? "" : m ? ` <button class="tag wn agm" data-a="gmet" data-t="${i}" data-e="${j}" data-m="1" aria-label="Mudar o método de ${esc(e.n)}">${esc(m)} ▾</button>` : ""}${cd ? "" : `<small class="gdi">${c && c.pos < c.n - 1 ? "emenda no próximo" : +e.i ? `descanso ${+e.i}s` : "sem descanso"}${m ? "" : `<br><button class="agn" data-a="gmet" data-t="${i}" data-e="${j}" aria-label="Escolher método de ${esc(e.n)}">+ método</button>`}</small>`}</span>` };
+AG.lado = (i, j) => { const q = S.gsl; return q && q.t === i ? `<span class="mchk agk${q.L.includes(j) ? " on" : ""}" aria-hidden="true">${q.L.includes(j) ? "✓" : ""}</span>` : `<span class="dg agd" data-gdg="${j}" data-t="${i}" aria-label="Arrastar para mudar a ordem">≡</span>` };
+AG.mini = n => `<button class="gnb agv" data-a="gvd" data-n="${esc(n)}" aria-label="Ver vídeo de ${esc(n)}">${AG.th(n)}<i aria-hidden="true">▶</i></button>`;
+// arrastar para cima ou para baixo, dentro do mesmo treino
+(function () { let st = null;
+  document.addEventListener("pointerdown", ev => { const h = ev.target.closest && ev.target.closest("[data-gdg]"); if (!h || S.view !== "gerar" || !S.gen) return; ev.preventDefault(); const row = h.closest(".gnr"); st = { row, box: row.parentNode, t: +h.dataset.t, g: S.gen, y: ev.clientY }; row.classList.add("agdrag"); NX.snX(); try { h.setPointerCapture(ev.pointerId) } catch (e) { } st.tm = setInterval(rola, 16) });
+  const rola = () => { if (!st) return; if (!st.row.isConnected) { clearInterval(st.tm); st = null; return } const v = st.y < 110 ? -9 : st.y > innerHeight - 150 ? 9 : 0; if (v && st.mv) { scrollBy(0, v); poe() } };
+  const poe = () => { const R = [...st.box.querySelectorAll(".gnr")].filter(x => x !== st.row), prox = R.find(x => { const r = x.getBoundingClientRect(); return st.y < r.top + r.height / 2 }), al = prox || R[R.length - 1].nextSibling; if (al !== st.row && (prox ? st.row.nextSibling !== prox : st.row.previousSibling !== R[R.length - 1])) st.box.insertBefore(st.row, al) };
+  document.addEventListener("pointermove", ev => { if (!st) return; ev.preventDefault(); st.y = ev.clientY; st.mv = 1; if (st.box.querySelectorAll(".gnr").length > 1) poe() }, { passive: false });
+  document.addEventListener("touchmove", ev => { if (st) ev.preventDefault() }, { passive: false });
+  const fim = () => { if (!st) return; clearInterval(st.tm); const q = st; st = null; q.row.classList.remove("agdrag"); if (S.gen !== q.g) return; const O = [...q.box.querySelectorAll(".gnr")].map(x => +x.dataset.gi), ex = AG.ex(q.t); if (O.length !== ex.length || O.every((v, k) => v === k)) return;
+    const F = AG.foto(q.t), n0 = ex.filter(e => e.cj).length; S.gen[q.t].exercicios = AG.fix(AG.maior(O.map(k => ex[k]))); const sep = AG.ex(q.t).filter(e => e.cj).length < n0; keep(); AG.aviso(sep ? "Ordem mudada. O exercício que saiu do conjunto voltou ao normal." : "Ordem mudada ✓", F, sep ? 8000 : 4000) };
+  document.addEventListener("pointerup", fim); document.addEventListener("pointercancel", fim) })();
 
 // ---------- início ----------
 (async function () {
